@@ -1,5 +1,5 @@
 {
-  "updated": "2026-11-29T16:05:35Z",
+  "updated": "2026-11-29T16:06:11Z",
   "source": "fantasy.premierleague.com",
   "teams": {
     "1": {
@@ -172,6 +172,7 @@
     "153": "Disasi",
     "203": "Canvot",
     "204": "Mitchell",
+    "210": "Wharton",
     "211": "Yeremy",
     "213": "Lerma",
     "214": "Kamada",
@@ -4024,7 +4025,7 @@
       "hs": 0,
       "as": 1,
       "min": 90,
-      "finished": false,
+      "finished": true,
       "stats": [
         {
           "k": "goals_scored",
@@ -4044,7 +4045,7 @@
       "kickoff": "2026-11-29T14:05:00Z",
       "h": 8,
       "a": 11,
-      "hs": 1,
+      "hs": 2,
       "as": 3,
       "min": 90,
       "finished": false,
@@ -4052,6 +4053,10 @@
         {
           "k": "goals_scored",
           "h": [
+            {
+              "value": 1,
+              "element": 210
+            },
             {
               "value": 1,
               "element": 222
@@ -4098,6 +4103,16 @@
               "value": 1,
               "element": 68
             },
+            {
+              "value": 1,
+              "element": 70
+            }
+          ]
+        },
+        {
+          "k": "red_cards",
+          "h": [],
+          "a": [
             {
               "value": 1,
               "element": 70
