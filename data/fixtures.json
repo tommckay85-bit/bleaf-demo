@@ -1,5 +1,5 @@
 {
-  "updated": "2026-11-29T16:10:25Z",
+  "updated": "2026-11-29T16:11:02Z",
   "source": "fantasy.premierleague.com",
   "teams": {
     "1": {
@@ -4048,7 +4048,7 @@
       "hs": 2,
       "as": 3,
       "min": 90,
-      "finished": false,
+      "finished": true,
       "stats": [
         {
           "k": "goals_scored",
@@ -4088,7 +4088,7 @@
       "hs": 1,
       "as": 2,
       "min": 90,
-      "finished": false,
+      "finished": true,
       "stats": [
         {
           "k": "goals_scored",
@@ -4130,7 +4130,7 @@
       "hs": 0,
       "as": 2,
       "min": 90,
-      "finished": false,
+      "finished": true,
       "stats": [
         {
           "k": "goals_scored",
