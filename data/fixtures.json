@@ -1,5 +1,5 @@
 {
-  "updated": "2026-11-29T03:05:59Z",
+  "updated": "2026-11-29T15:42:33Z",
   "source": "fantasy.premierleague.com",
   "teams": {
     "1": {
@@ -202,6 +202,7 @@
     "572": "Tzolakis",
     "586": "Mendy",
     "617": "Cho",
+    "642": "Thomas",
     "304": "O'Shea",
     "305": "Davis",
     "306": "Greaves",
@@ -221,6 +222,7 @@
     "337": "Aaronson",
     "339": "Longstaff",
     "346": "Calvert-Lewin",
+    "357": "Frimpong",
     "366": "Wirtz",
     "367": "Gakpo",
     "368": "Szoboszlai",
@@ -280,6 +282,7 @@
     "501": "Danso",
     "535": "Alderete",
     "536": "Reinildo",
+    "541": "Meunier",
     "542": "E.Le Fée",
     "551": "N.Angulo",
     "552": "Brobbey",
@@ -3984,10 +3987,32 @@
       "kickoff": "2026-11-29T12:00:00Z",
       "h": 9,
       "a": 14,
-      "hs": null,
-      "as": null,
-      "min": 0,
-      "finished": false
+      "hs": 1,
+      "as": 1,
+      "min": 90,
+      "finished": true,
+      "stats": [
+        {
+          "k": "goals_scored",
+          "h": [],
+          "a": [
+            {
+              "value": 1,
+              "element": 368
+            }
+          ]
+        },
+        {
+          "k": "own_goals",
+          "h": [],
+          "a": [
+            {
+              "value": 1,
+              "element": 357
+            }
+          ]
+        }
+      ]
     },
     {
       "id": 112,
@@ -3995,10 +4020,22 @@
       "kickoff": "2026-11-29T14:05:00Z",
       "h": 5,
       "a": 17,
-      "hs": null,
-      "as": null,
-      "min": 0,
-      "finished": false
+      "hs": 0,
+      "as": 1,
+      "min": 75,
+      "finished": false,
+      "stats": [
+        {
+          "k": "goals_scored",
+          "h": [],
+          "a": [
+            {
+              "value": 1,
+              "element": 453
+            }
+          ]
+        }
+      ]
     },
     {
       "id": 113,
@@ -4006,10 +4043,26 @@
       "kickoff": "2026-11-29T14:05:00Z",
       "h": 8,
       "a": 11,
-      "hs": null,
-      "as": null,
-      "min": 0,
-      "finished": false
+      "hs": 0,
+      "as": 2,
+      "min": 74,
+      "finished": false,
+      "stats": [
+        {
+          "k": "goals_scored",
+          "h": [],
+          "a": [
+            {
+              "value": 1,
+              "element": 295
+            },
+            {
+              "value": 1,
+              "element": 642
+            }
+          ]
+        }
+      ]
     },
     {
       "id": 115,
@@ -4017,10 +4070,31 @@
       "kickoff": "2026-11-29T14:05:00Z",
       "h": 10,
       "a": 3,
-      "hs": null,
-      "as": null,
-      "min": 0,
-      "finished": false
+      "hs": 1,
+      "as": 2,
+      "min": 71,
+      "finished": false,
+      "stats": [
+        {
+          "k": "goals_scored",
+          "h": [
+            {
+              "value": 1,
+              "element": 271
+            }
+          ],
+          "a": [
+            {
+              "value": 1,
+              "element": 68
+            },
+            {
+              "value": 1,
+              "element": 70
+            }
+          ]
+        }
+      ]
     },
     {
       "id": 120,
@@ -4028,10 +4102,32 @@
       "kickoff": "2026-11-29T14:05:00Z",
       "h": 20,
       "a": 19,
-      "hs": null,
-      "as": null,
-      "min": 0,
-      "finished": false
+      "hs": 0,
+      "as": 2,
+      "min": 74,
+      "finished": false,
+      "stats": [
+        {
+          "k": "goals_scored",
+          "h": [],
+          "a": [
+            {
+              "value": 2,
+              "element": 515
+            }
+          ]
+        },
+        {
+          "k": "red_cards",
+          "h": [
+            {
+              "value": 1,
+              "element": 541
+            }
+          ],
+          "a": []
+        }
+      ]
     },
     {
       "id": 111,
