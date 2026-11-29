@@ -1,5 +1,5 @@
 {
-  "updated": "2026-11-29T15:49:50Z",
+  "updated": "2026-11-29T15:50:27Z",
   "source": "fantasy.premierleague.com",
   "teams": {
     "1": {
@@ -197,6 +197,7 @@
     "279": "Ajayi",
     "286": "Belloumi",
     "287": "Millar",
+    "290": "Slater",
     "295": "McBurnie",
     "340": "Gelhardt",
     "572": "Tzolakis",
@@ -4022,7 +4023,7 @@
       "a": 17,
       "hs": 0,
       "as": 1,
-      "min": 80,
+      "min": 84,
       "finished": false,
       "stats": [
         {
@@ -4044,14 +4045,18 @@
       "h": 8,
       "a": 11,
       "hs": 0,
-      "as": 2,
-      "min": 79,
+      "as": 3,
+      "min": 85,
       "finished": false,
       "stats": [
         {
           "k": "goals_scored",
           "h": [],
           "a": [
+            {
+              "value": 1,
+              "element": 290
+            },
             {
               "value": 1,
               "element": 295
@@ -4072,7 +4077,7 @@
       "a": 3,
       "hs": 1,
       "as": 2,
-      "min": 78,
+      "min": 83,
       "finished": false,
       "stats": [
         {
@@ -4104,7 +4109,7 @@
       "a": 19,
       "hs": 0,
       "as": 2,
-      "min": 79,
+      "min": 84,
       "finished": false,
       "stats": [
         {
