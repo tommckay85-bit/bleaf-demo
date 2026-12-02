@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-01T10:58:53Z",
+  "updated": "2026-12-02T10:59:26Z",
   "source": "fantasy.premierleague.com",
   "teams": {
     "1": {
@@ -165,6 +165,7 @@
     "176": "Dasilva",
     "183": "Rudoni",
     "185": "Sakamoto",
+    "194": "Thomas-Asante",
     "195": "Simms",
     "492": "Awoniyi",
     "599": "Cherif",
@@ -4197,10 +4198,22 @@
       "kickoff": "2026-12-01T20:00:00Z",
       "h": 7,
       "a": 12,
-      "hs": null,
-      "as": null,
-      "min": 0,
-      "finished": false
+      "hs": 2,
+      "as": 0,
+      "min": 90,
+      "finished": true,
+      "stats": [
+        {
+          "k": "goals_scored",
+          "h": [
+            {
+              "value": 2,
+              "element": 194
+            }
+          ],
+          "a": []
+        }
+      ]
     },
     {
       "id": 124,
