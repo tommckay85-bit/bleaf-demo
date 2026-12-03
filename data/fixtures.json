@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-03T21:20:04Z",
+  "updated": "2026-12-03T21:20:40Z",
   "source": "fantasy.premierleague.com",
   "teams": {
     "1": {
@@ -287,6 +287,7 @@
     "515": "Maddison",
     "516": "Bentancur",
     "519": "Gallagher",
+    "520": "Bergvall",
     "522": "Gray",
     "526": "Solanke",
     "601": "Williams-Barnett",
@@ -4448,12 +4449,17 @@
       "a": 10,
       "hs": 0,
       "as": 1,
-      "min": 55,
+      "min": 60,
       "finished": false,
       "stats": [
         {
           "k": "goals_scored",
-          "h": [],
+          "h": [
+            {
+              "value": 1,
+              "element": 520
+            }
+          ],
           "a": [
             {
               "value": 1,
