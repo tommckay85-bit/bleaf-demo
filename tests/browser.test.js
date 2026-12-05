@@ -659,6 +659,16 @@ const FIREBASE_STUB = `
   assert(vidInfo && vidInfo.size > 20000, 'video card recorded (' + JSON.stringify(vidInfo) + ')');
   assert(await page.isVisible('#vid-dl'), 'video can be saved');
   await page.click('#vid-overlay .btn:not(.btn-gold):not(#vid-dl)');
+  // with Last Man on, the video ends on the trapdoor scene
+  const lmsFrame = await page.evaluate(async () => {
+    const A = await cardAssets(2);
+    A.lms = { gw:2, champ:null, wipeout:false, pot:20, left:1, players:[
+      { pid:'tom', name:'Tom', team:1, outcome:'win', fell:false }, { pid:'sam', name:'Sam', team:null, outcome:'nopick', fell:true } ] };
+    const c = document.createElement('canvas'); c.width = 1080; c.height = 1350;
+    [7.2, 9, 12].forEach(t => paintFrame(c.getContext('2d'), A, t));
+    return { secs: cardSecs(A), url: c.toDataURL('image/png').length };
+  });
+  assert(lmsFrame.secs > 11 && lmsFrame.url > 20000, 'video: Last Man trapdoor scene paints and lengthens the video (' + JSON.stringify(lmsFrame) + ')');
   // the roast card has its own share button
   await page.evaluate(() => { CARD_GW = 2; $('roast-overlay').classList.remove('hidden'); });
   assert(await page.isVisible('#roast-overlay .sharebtn'), 'roast card offers a share button');
