@@ -335,13 +335,23 @@ PREDS[3] = {
   dave: { pid:'dave', picks:{ 301:{h:2,a:1} } },
 }`);
 let sg = runJ('stragglers(3)');
-assert.deepStrictEqual(sg.list.map(r => r.pid), ['gaz','sam','dave'], 'stragglers: fewest picks first, then by name; tom (all in) and retired excluded');
+assert.deepStrictEqual(sg.list.map(r => r.pid), ['dave','gaz','sam'], 'stragglers by name; tom (all in) and retired excluded');
 assert.strictEqual(sg.total, 5);
 assert.ok(sg.left > 4.9 * 3600e3 && sg.left <= 5 * 3600e3, 'time left to deadline');
 const nag = run('nagText(3, stragglers(3))');
-assert.ok(nag.includes('GW 3') && nag.includes('Still waiting on: Gaz, Sam, Dave.'), 'nag names the stragglers: ' + nag);
+assert.ok(nag.includes('GW 3') && nag.includes('Still to predict: Dave, Gaz, Sam.'), 'nag names the stragglers: ' + nag);
 assert.ok(!/\((nothing|\d+\/\d+)\)/.test(nag) && /locks in [45]h/.test(nag), 'no (nothing)/(1/5) counts in the nag: ' + nag);
 assert.ok(run('nagBannerHtml(3)').includes('Copy nag'), 'banner renders with copy button');
+assert.ok(!/\d\/5/.test(run('nagBannerHtml(3)')), 'banner shows names only, no pick counts');
+// Last Man survivors without a pick for this gameweek are on the nag too
+run(`LMS = { enabled:true, buyIn:5, history:[], round:{ id:'rNag', no:1, startGw:3, entrants:['tom','sam'], paid:{} } };
+LMS_PICKS = { rNag_gw3_tom:{ round:'rNag', gw:3, pid:'tom', team:5 } };`);
+const sgL = runJ('stragglers(3)');
+assert.deepStrictEqual(sgL.lms.map(r => r.pid), ['sam'], 'sam still needs a Last Man pick');
+const nagL = run('nagText(3, stragglers(3))');
+assert.ok(nagL.includes('Last Man pick needed: Sam'), 'nag text lists Last Man picks: ' + nagL);
+assert.ok(run('nagBannerHtml(3)').includes('Last Man pick'), 'banner has a Last Man section');
+run(`LMS = { enabled:false, buyIn:5, round:null, history:[] }; LMS_PICKS = {}`);
 assert.strictEqual(run('stragglers(3, Date.now() - 20 * 3600e3)'), null, 'no nag more than 24h out');
 run(`GAMEWEEKS.gw3 = { out:['gaz','sam','dave'] }`);
 assert.deepStrictEqual(runJ('stragglers(3).list'), [], 'out players are not nagged');

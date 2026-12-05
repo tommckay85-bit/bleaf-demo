@@ -137,7 +137,7 @@ input::-webkit-outer-spin-button,input::-webkit-inner-spin-button{-webkit-appear
 .nagnames{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
 .nagname{display:inline-flex;align-items:center;background:rgba(0,0,0,.25);border:1px solid #5a2a30;border-radius:999px;padding:3px 10px 3px 6px;font-weight:600;color:var(--ink)}
 .nagname .ava-sm{margin-right:5px;height:20px}
-.nagname small{color:var(--ink-dim);margin-left:5px;font-weight:500}
+.naglbl{font-size:10.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#e9a3ad;margin:2px 0 5px}
 .nagname.nagme{border-color:var(--gold);color:var(--gold)}
 .nagme-line{font-style:italic;margin-bottom:8px}
 .nagbtns{display:flex;flex-wrap:wrap;gap:8px}
@@ -387,17 +387,32 @@ th.colme .deadwrap{margin:0 0 2px auto}
 .lmsteam.on{border-color:var(--gold);background:#2b2110;box-shadow:0 0 0 1px var(--gold) inset}
 .lmsteam.on b{color:var(--gold)}
 .lmsteam:disabled{opacity:.35;cursor:not-allowed;text-decoration:line-through}
-.lmsrow{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px;padding:9px 0;border-bottom:1px solid rgba(255,255,255,.06)}
-.lmsrow:last-of-type{border-bottom:0}
-.lmsrow.me .lmsname b{color:var(--gold)}
-.lmsrow.lmsout .lmsname b{color:var(--ink-dim);text-decoration:line-through}
-.lmsname{display:flex;align-items:center;gap:6px}
-.lmsname .ptsbadge{font-size:11px}
-.lmschips{display:flex;flex-wrap:wrap;gap:4px}
-.lmschip{font-size:11.5px;font-weight:600;border-radius:6px;padding:3px 7px;border:1px solid var(--line);color:var(--ink-dim)}
-.lmschip.lms-win{background:#12291c;border-color:var(--green);color:#8fd8ac}
-.lmschip.lms-dead{background:#331a17;border-color:var(--red);color:#eba49c}
-.lmschip.lms-pend{background:#0c1a2e;border-color:var(--steel-dim);color:#8fe3ff}
+.lf-wrap{overflow-x:auto;margin-top:6px}
+.lmsfield{width:100%;border-collapse:collapse}
+.lmsfield th{font:600 10.5px "Oswald",sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-faint);text-align:center;padding:6px 3px;white-space:nowrap}
+.lmsfield th.lf-name{text-align:left}
+.lmsfield td{padding:6px 3px;border-top:1px solid rgba(255,255,255,.06);text-align:center;vertical-align:middle}
+.lmsfield .lf-name{position:sticky;left:0;z-index:1;background:#0e1323;text-align:left;width:99%}
+.lf-n{display:flex;align-items:center;gap:6px;white-space:nowrap}
+.lf-n .deadwrap.inl,.lf-n .ava-sm{margin:0}
+.lf-n b{font-weight:600;font-size:14px;overflow:hidden;text-overflow:ellipsis;max-width:120px}
+.lf-row.me .lf-n b{color:var(--gold)}
+.lmsfield tr.me td{background:transparent}
+.lmsfield tr.me td.lf-name{background:#0e1323}
+.lf-av{display:inline-flex;justify-content:center;align-items:center;width:30px;height:26px;flex:none}
+.lf-av .ava-sm{max-width:30px}
+.lf-out .lf-n b{color:var(--ink-dim);text-decoration:line-through;font-weight:500}
+.lf-out .lc{opacity:.8}
+.lc{display:inline-block;min-width:38px;padding:3px 4px;border-radius:6px;font:700 11px "Inter",sans-serif;border:1px solid var(--line);color:var(--ink-dim);white-space:nowrap}
+.lc-win{background:#12291c;border-color:var(--green);color:#8fd8ac}
+.lc-dead{background:#331a17;border-color:var(--red);color:#eba49c}
+.lc-pend{background:#0c1a2e;border-color:var(--steel-dim);color:#8fe3ff}
+.lc-none{opacity:.55}
+.lf-sep td{font:600 10.5px "Oswald",sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--red);text-align:left;padding-top:14px;border-top:none}
+.lf-tag{font-size:10px;font-weight:700;padding:1px 6px;border-radius:8px;line-height:1.5}
+.lf-brink{background:#3a2a10;color:var(--gold);border:1px dashed var(--gold)}
+.lf-key{margin-top:10px;font-size:11.5px;line-height:2}
+.lf-key .lc{min-width:0;font-size:10px;padding:1px 5px}
 .lmswin{text-align:center;border-color:var(--gold)}
 .lmswin .lbl{color:var(--gold);font-weight:700;letter-spacing:.12em;font-size:12px;margin-top:6px}
 .lmswin .name{font-family:"Oswald";font-size:34px;font-weight:700;text-transform:uppercase;margin:2px 0 6px}
@@ -2393,8 +2408,14 @@ function stragglers(gw, now){
     .filter(([pid,p]) => p.active !== false && !isOut(gw, pid))
     .map(([pid,p]) => ({ pid, name: p.name, n: Object.keys(preds[pid]?.picks || {}).length }))
     .filter(r => r.n < fx.length)
-    .sort((a,b) => a.n - b.n || a.name.localeCompare(b.name));
-  return { list, left, total: fx.length, deadline: dl };
+    .sort((a,b) => a.name.localeCompare(b.name));
+  // Last Man survivors who haven't picked a team for this gameweek
+  let lms = [];
+  const st = LMS.enabled ? lmsState() : null;
+  if (st && !st.winners && st.pickGw === gw)
+    lms = st.entrants.filter(p => !st.out[p] && !st.brink[p] && lmsPickOf(p, gw) === null)
+      .map(pid => ({ pid, name: PLAYERS[pid]?.name || pid })).sort((a,b) => a.name.localeCompare(b.name));
+  return { list, lms, left, total: fx.length, deadline: dl };
 }
 const NAG_LINES = [
   "Get your picks in, you lazy sods.",
@@ -2404,9 +2425,11 @@ const NAG_LINES = [
   "Your mum's already done hers.",
 ];
 function nagText(gw, s){
-  const who = s.list.map(r => r.name.split(" ")[0]).join(", ");
+  const names = rs => rs.map(r => r.name.split(" ")[0]).join(", ");
   return `🚨 LEFUCK GW ${gw} locks in ${fmtLeft(s.left)} (${fmtKo(s.deadline.toISOString())}).\n` +
-    `Still waiting on: ${who}.\n${NAG_LINES[gw % NAG_LINES.length]}\n👉 ${location.origin}${location.pathname}`;
+    (s.list.length ? `Still to predict: ${names(s.list)}.\n` : "") +
+    (s.lms?.length ? `🪓 Last Man pick needed: ${names(s.lms)}.\n` : "") +
+    `${NAG_LINES[gw % NAG_LINES.length]}\n👉 ${location.origin}${location.pathname}`;
 }
 async function copyText(txt){
   try { await navigator.clipboard.writeText(txt); return true; } catch(e){}
@@ -2419,18 +2442,19 @@ async function copyText(txt){
 }
 async function copyNag(gw, btn){
   const s = stragglers(gw);
-  if (!s || !s.list.length) return;
+  if (!s || !(s.list.length || s.lms.length)) return;
   const ok = await copyText(nagText(gw, s));
   if (btn){ btn.textContent = ok ? "✓ Copied — paste it in the group" : "Couldn't copy"; setTimeout(() => btn.textContent = "📋 Copy nag", 2500); }
 }
 function nagBannerHtml(gw){
   const s = stragglers(gw);
-  if (!s || !s.list.length) return "";
-  const meLate = s.list.some(r => r.pid === MYPID);
-  const names = s.list.map(r => `<span class="nagname ${r.pid===MYPID?"nagme":""}">${avatarImg(r.pid, "ava-sm")}${esc(r.pid===MYPID ? "You" : r.name.split(" ")[0])} <small>${r.n}/${s.total}</small></span>`).join("");
+  if (!s || !(s.list.length || s.lms.length)) return "";
+  const meLate = s.list.some(r => r.pid === MYPID) || s.lms.some(r => r.pid === MYPID);
+  const chips = rs => rs.map(r => `<span class="nagname ${r.pid===MYPID?"nagme":""}">${avatarImg(r.pid, "ava-sm")}${esc(r.pid===MYPID ? "You" : r.name.split(" ")[0])}</span>`).join("");
   const wa = "https://wa.me/?text=" + encodeURIComponent(nagText(gw, s));
-  return `<div class="banner nag"><div class="naghead">⏰ <b id="nag-left" data-dl="${s.deadline.getTime()}">${fmtLeft(s.left)}</b> to the deadline — still waiting on ${s.list.length}:</div>
-    <div class="nagnames">${names}</div>
+  return `<div class="banner nag"><div class="naghead">⏰ <b id="nag-left" data-dl="${s.deadline.getTime()}">${fmtLeft(s.left)}</b> to the deadline — still waiting on:</div>
+    ${s.list.length ? `<div class="naglbl">Predictions</div><div class="nagnames">${chips(s.list)}</div>` : ""}
+    ${s.lms.length ? `<div class="naglbl">🪓 Last Man pick</div><div class="nagnames">${chips(s.lms)}</div>` : ""}
     ${meLate ? `<div class="nagme-line">…and one of them is you. Practise what you preach.</div>` : ""}
     <div class="nagbtns"><button class="btn" onclick="copyNag(${gw}, this)">📋 Copy nag</button><a class="btn" href="${esc(wa)}" target="_blank" rel="noopener">💬 Send to WhatsApp</a></div></div>`;
 }
@@ -3224,11 +3248,37 @@ async function saveLmsPick(gw, team){
   }
 }
 const LMS_WORD = { win:"won", draw:"drew", lose:"lost", nopick:"no pick", pending:"playing", void:"postponed — survives" };
-function lmsChip(gw, pick, revealed){
-  if (!revealed) return `<span class="lmschip lms-hidden" title="GW ${gw}">GW${gw} ${pick.team === null ? "—" : "✓"}</span>`;
-  if (pick.team === null && pick.outcome === "pending") return `<span class="lmschip lms-pend" title="GW ${gw}: late pass — still to pick">GW${gw} 🔓</span>`;
-  const cls = pick.outcome === "win" || pick.outcome === "void" ? "lms-win" : pick.outcome === "pending" ? "lms-pend" : "lms-dead";
-  return `<span class="lmschip ${cls}" title="GW ${gw}: ${pick.team === null ? "no pick" : esc(teamName(pick.team))} — ${LMS_WORD[pick.outcome]}">GW${gw} ${pick.team === null ? "✗" : esc(teamShort(pick.team))}</span>`;
+function lmsFieldHtml(st){
+  const cols = [...new Set([...st.weeks.map(w => w.gw), ...(st.pickGw !== null && !st.winners ? [st.pickGw] : [])])].sort((a,b) => a - b);
+  const byName = (a, b) => (PLAYERS[a]?.name || "").localeCompare(PLAYERS[b]?.name || "");
+  const standing = st.entrants.filter(p => !st.out[p]).sort(byName);
+  const gone = st.entrants.filter(p => st.out[p]).sort((a,b) => st.out[b].gw - st.out[a].gw || byName(a, b));
+  const cell = (pid, gw) => {
+    const o = st.out[pid];
+    if (o && gw > o.gw) return `<td></td>`;
+    let pick = st.weeks.find(w => w.gw === gw)?.res[pid];
+    if (!pick && gw === st.pickGw){
+      const t = lmsPickOf(pid, gw);
+      return `<td><span class="lc ${t === null ? "lc-none" : ""}" title="GW ${gw}: ${t === null ? "not picked yet" : "picked — hidden till the deadline"}">${t === null ? "—" : "✓"}</span></td>`;
+    }
+    if (!pick) return `<td></td>`;
+    if (pick.team === null && pick.outcome === "pending") return `<td><span class="lc lc-pend" title="late pass — still to pick">🔓</span></td>`;
+    const cls = pick.outcome === "win" || pick.outcome === "void" ? "lc-win" : pick.outcome === "pending" ? "lc-pend" : "lc-dead";
+    return `<td><span class="lc ${cls}" title="GW ${gw}: ${pick.team === null ? "no pick" : esc(teamName(pick.team))} — ${LMS_WORD[pick.outcome]}">${pick.team === null ? "✗" : esc(teamShort(pick.team))}</span></td>`;
+  };
+  const row = pid => {
+    const o = st.out[pid], pi = lmsPutIn(pid);
+    const tags = (st.winners?.includes(pid) ? `<span class="lf-tag" title="last man standing">👑</span>` : "")
+      + (st.brink[pid] ? `<span class="lf-tag lf-brink" title="Their team didn't win — out once GW${st.brink[pid].gw} finishes">going out</span>` : "")
+      + (pi.n > 1 ? `<span class="lf-tag lms-rebuy" title="${pi.n} buy-ins into this pot (${fmtMoney(pi.amt)})">💸${pi.n > 2 ? "×" + (pi.n - 1) : ""}</span>` : "");
+    const nm = pid === MYPID ? "You" : (PLAYERS[pid]?.name || "?").split(" ")[0];
+    return `<tr class="lf-row ${o ? "lf-out" : ""} ${pid === MYPID ? "me" : ""}"><td class="lf-name"><div class="lf-n"><span class="lf-av">${faceOrDead(pid, "ava-sm", !!o, true)}</span><b>${esc(nm)}</b>${tags}</div></td>${cols.map(g => cell(pid, g)).join("")}</tr>`;
+  };
+  return `<div class="lf-wrap"><table class="lmsfield">
+    <tr><th class="lf-name">${st.winners?.length ? "Winner" : `${standing.length} standing`}</th>${cols.map(g => `<th>GW${g}</th>`).join("")}</tr>
+    ${standing.map(row).join("")}
+    ${gone.length ? `<tr class="lf-sep"><td colspan="${cols.length + 1}">Out · ${gone.length}</td></tr>${gone.map(row).join("")}` : ""}
+  </table></div>`;
 }
 // small nudge on the Predictions tab for a survivor who hasn't picked yet
 function lmsNudgeHtml(){
@@ -3309,34 +3359,13 @@ function renderLms(){
   } else if (!meIn){
     html += `<div class="banner info">You're not in this round — speak to the admin if you want in next time.</div>`;
   }
-  // the field
-  const pickRevealed = gw => gwLocked(gw);
-  const order = [...st.entrants].sort((a,b) => {
-    const oa = st.out[a], ob = st.out[b];
-    if (!oa !== !ob) return oa ? 1 : -1;
-    if (oa && ob && oa.gw !== ob.gw) return ob.gw - oa.gw;
-    return (PLAYERS[a]?.name || "").localeCompare(PLAYERS[b]?.name || "");
-  });
-  html += `<div class="panel"><h2>The field</h2>${lmsTrapHtml(st)}`;
-  for (const pid of order){
-    const o = st.out[pid];
-    const won = st.winners?.includes(pid);
-    const chips = st.weeks.filter(w => w.res[pid]).map(w => lmsChip(w.gw, w.res[pid], true));
-    if (st.pickGw !== null && !o && !st.winners){
-      const t = lmsPickOf(pid, st.pickGw);
-      chips.push(pickRevealed(st.pickGw) ? lmsChip(st.pickGw, { team: t, outcome: "pending" }, true) : lmsChip(st.pickGw, { team: t }, false));
-    }
-    const status = won ? `<span class="ptsbadge pts-exact">👑 winner</span>`
-      : o ? `<span class="ptsbadge pts-wrong">out GW${o.gw}</span>`
-      : st.brink[pid] ? `<span class="ptsbadge lms-brink" title="Their team didn't win — out once GW${st.brink[pid].gw} finishes">going out</span>`
-      : `<span class="ptsbadge pts-result">standing</span>`;
-    html += `<div class="lmsrow ${o ? "lmsout" : ""} ${pid === MYPID ? "me" : ""}">
-      <div class="lmsname">${faceOrDead(pid, "ava-sm", !!o, true)}<b>${esc(pid === MYPID ? "You" : (PLAYERS[pid]?.name || "?"))}</b> ${status}${(() => { const pi = lmsPutIn(pid); return pi.n > 1 ? ` <span class="ptsbadge lms-rebuy" title="${pi.n} buy-ins into this pot (${fmtMoney(pi.amt)})">💸 rebuy${pi.n > 2 ? " ×" + (pi.n - 1) : ""}</span>` : ""; })()}</div>
-      <div class="lmschips">${chips.join("") || '<span class="faint">no picks yet</span>'}</div></div>`;
-  }
-  html += `<p class="faint" style="margin-top:8px">Picks are hidden (✓) until each gameweek's deadline. If everyone left goes out in the same week, nobody wins and the pot rolls over.</p></div>`;
+  // the field: one row per player, one column per gameweek of the round
+  html += `<div class="panel"><h2>The field</h2>${lmsTrapHtml(st)}${lmsFieldHtml(st)}
+    <p class="faint lf-key"><span class="lc lc-win">LEE</span> won · <span class="lc lc-pend">LIV</span> playing · <span class="lc lc-dead">CHE</span> out · <span class="lc">✓</span> picked, hidden till the deadline. Everyone out in the same week = the pot rolls over.</p></div>`;
   html += lmsHistoryHtml();
   el.innerHTML = html;
+  const fw = el.querySelector(".lf-wrap");
+  if (fw) fw.scrollLeft = fw.scrollWidth; // latest weeks in view
 }
 function lmsHistoryHtml(){
   const h = [...(LMS.history || [])].sort((a,b) => (b.no || 0) - (a.no || 0));

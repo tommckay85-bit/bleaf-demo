@@ -604,7 +604,7 @@ const FIREBASE_STUB = `
   const nagTxt = await page.textContent('#tab-predict .banner.nag');
   assert(/to the deadline/.test(nagTxt) && nagTxt.includes('Dave') && nagTxt.includes('Sam') && !nagTxt.includes('Gaz'), 'banner names stragglers, not out players: ' + nagTxt);
   const waHref = await page.$eval('#tab-predict .banner.nag a', a => a.href);
-  assert(waHref.startsWith('https://wa.me/?text=') && decodeURIComponent(waHref).includes('Still waiting on'), 'WhatsApp link carries the nag');
+  assert(waHref.startsWith('https://wa.me/?text=') && decodeURIComponent(waHref).includes('Still to predict'), 'WhatsApp link carries the nag');
   await page.screenshot({ path: OUT + '/shot-13-nag.png' });
   await page.evaluate(() => {
     FEED.fixtures.filter(f => f.gw === 3).forEach(f => { f.kickoff = f._ko; f.hs = f._hs; f.as = f._as; f.finished = f._fin; });
@@ -713,7 +713,7 @@ const FIREBASE_STUB = `
   assert(lmsTxt.includes('£40') && lmsTxt.includes('side pot'), 'LMS tab shows the pot');
   assert(lmsTxt.includes('Your pick · GW 3'), 'survivor gets the pick panel for the next gameweek');
   assert((await page.$$('#tab-lms .lmsteam:disabled')).length === 2, 'teams already used this round are disabled');
-  assert((await page.$$('#tab-lms .lmsrow.lmsout')).length === 2, 'dave (draw) and gaz (defeat) are out');
+  assert((await page.$$('#tab-lms tr.lf-out')).length === 2, 'dave (draw) and gaz (defeat) are out, listed under Out');
   await page.click('#tab-lms .lmsteam:not(:disabled)');
   await page.waitForTimeout(200);
   assert((await page.$$('#tab-lms .lmsteam.on')).length === 1, 'tapping a team picks it');
