@@ -2844,99 +2844,101 @@ function paintLmsScene(x, A, t, ga){
   al(hp);
   x.fillStyle = "#ffd75e"; x.font = `900 70px ${F}`; x.fillText("🪓 LAST MAN STANDING", W/2, 130 - (1 - hp) * 30);
   x.fillStyle = "#8fa3c0"; x.font = `600 34px ${F}`; x.fillText(`GAMEWEEK ${L.gw} · SIDE POT`, W/2, 182);
-  // trapdoor grid: up to 6 a row
+  // the same trapdoor animation as the Last Man tab, scaled up for the video:
+  // heads on wooden trapdoors (wrapping after 6), same keyframes and timing
   const n = L.players.length;
-  const perRow = n <= 5 ? n : Math.ceil(n / Math.ceil(n / 6));
+  const perRow = n <= 6 ? n : Math.ceil(n / Math.ceil(n / 6));
   const rows = Math.ceil(n / perRow);
-  const cw = Math.min(240, 1000 / perRow, (820 / rows - 165) / .72);
-  const hs = Math.round(cw * .72), rowH = hs + 165;
-  const top = 230 + Math.max(0, (H - 350 - rows * rowH - 160) / 2); // grid + caption centred
-  const fellOrder = L.players.filter(p => p.fell).map(p => p.pid);
-  const SHOUTS = ["AAARGH!", "NOOO!", "WHY?!", "BOLLOCKS", "MUMMY!"];
-  L.players.forEach((p, i) => {
-    const r = Math.floor(i / perRow), c = i % perRow;
-    const inRow = Math.min(perRow, n - r * perRow);
-    const cx = W/2 + (c - (inRow - 1) / 2) * cw;
-    const floorY = top + r * rowH + hs + 24;
-    const fi = fellOrder.indexOf(p.pid);
-    const open = p.fell ? easeOut(at(2.0 + fi * .18, .25)) : 0;
-    const drop = p.fell ? at(2.05 + fi * .18, .6) : 0;
-    const champ = p.pid === L.champ, crownT = at(3.0, .7);
-    const dw = hs * .5;
-    // the hole
-    if (open > 0){
-      al(open); x.fillStyle = "#000";
-      x.beginPath(); x.ellipse(cx, floorY + 2, dw * open, 12, 0, 0, Math.PI * 2); x.fill();
+  const k = Math.min(4, 1000 / (perRow * 62), 700 / (rows * 104)); // 1 app px -> k canvas px
+  const GW = 54 * k, gap = 8 * k, rowH = 104 * k;
+  const top = 230 + Math.max(0, (H - 350 - rows * rowH - 160) / 2);
+  const kf = (pr, pts) => { // CSS-style keyframes [[offset, ...values]], eased per segment
+    if (pr <= pts[0][0]) return pts[0].slice(1);
+    for (let j = 1; j < pts.length; j++){
+      const [o1, ...vb] = pts[j], [o0, ...va] = pts[j - 1];
+      if (pr <= o1){ let e = (pr - o0) / ((o1 - o0) || 1); e = e * e * (3 - 2 * e); return va.map((v, q) => v + (vb[q] - v) * e); }
     }
-    // head (clipped at the floor so it drops through it)
-    const pop = at(.3 + i * .06, .45), ps = pop <= 0 ? 0 : easeBack(pop);
-    if (ps > 0 && drop < 1){
-      x.save();
-      x.beginPath(); x.rect(cx - cw / 2, floorY - hs - 260, cw, hs + 260); x.clip();
-      x.translate(cx, floorY - hs / 2 - 6 + drop * drop * (hs + 60));
-      x.rotate(p.fell ? drop * .7 * (i % 2 ? 1 : -1) : 0); x.scale(ps, ps);
-      al(1);
-      if (champ && crownT > 0){ x.shadowColor = "rgba(255,215,94,.9)"; x.shadowBlur = 40 * crownT; }
-      const img = heads[p.pid];
-      if (img){ const w = Math.min(hs * img.width / img.height, cw * .95); x.drawImage(img, -w / 2, -hs / 2, w, hs); }
-      else { x.font = `${Math.round(hs * .8)}px ${F}`; x.textBaseline = "middle"; x.fillText("🙂", 0, 0); }
+    return pts[pts.length - 1].slice(1);
+  };
+  const T0 = .5, pr = clamp01((t - T0) / 3.2), pc = clamp01((t - T0) / 3.6);
+  const SHOUTS = ["AAARGH!", "NOOO!", "WHY?!", "BOLLOCKS", "MUMMY!"];
+  const fellOrder = L.players.filter(q => q.fell).map(q => q.pid);
+  const rr = (rx, ry, w, h, rad) => { x.beginPath(); (x.roundRect ? x.roundRect(rx, ry, w, h, rad) : x.rect(rx, ry, w, h)); };
+  L.players.forEach((pl, i) => {
+    const r = Math.floor(i / perRow), c = i % perRow, inRow = Math.min(perRow, n - r * perRow);
+    const cx = W/2 + (c - (inRow - 1) / 2) * (GW + gap);
+    const y0 = top + r * rowH + 18 * k;  // top of the head
+    const floorY = y0 + 48 * k;          // top of the trapdoor
+    const champ = pl.pid === L.champ;
+    // spotlight on the winner
+    if (champ){
+      const [so] = kf(pc, [[0,0],[.7,0],[.85,1],[1,1]]);
+      if (so > 0){
+        const bot = y0 + 51 * k, sw = 120 * k, sh = 170 * k;
+        x.save(); al(so);
+        x.beginPath(); x.moveTo(cx - sw * .1, bot - sh); x.lineTo(cx + sw * .1, bot - sh); x.lineTo(cx + sw / 2, bot); x.lineTo(cx - sw / 2, bot); x.closePath(); x.clip();
+        const g = x.createRadialGradient(cx, bot, 0, cx, bot, sh);
+        g.addColorStop(0, "rgba(255,236,170,.45)"); g.addColorStop(.7, "rgba(255,236,170,0)");
+        x.fillStyle = g; x.fillRect(cx - sw / 2, bot - sh, sw, sh); x.restore();
+      }
+    }
+    // the two doors (swing down on the losers)
+    const dl = pl.fell ? kf(pr, [[0,0],[.32,0],[.40,88],[.46,74],[.52,84],[1,84]])[0] * Math.PI / 180 : 0;
+    const dw = 27 * k, dh = 7 * k;
+    al(1);
+    for (const side of [-1, 1]){
+      x.save(); x.translate(cx + side * dw, floorY + dh / 2); x.rotate(-side * dl);
+      const rx = side < 0 ? 0 : -dw;
+      x.fillStyle = "#6b4a2b"; x.fillRect(rx, -dh / 2, dw, dh);
+      x.fillStyle = "#9a6d40"; x.fillRect(rx, -dh / 2, dw, 2 * k);
       x.restore();
     }
-    // floor and the two doors, hinged at the edges of the hole
-    al(at(.15, .4));
-    x.lineCap = "round"; x.lineWidth = 9; x.strokeStyle = "#5c4b30";
-    x.beginPath(); x.moveTo(cx - cw / 2 + 10, floorY); x.lineTo(cx - dw, floorY);
-    x.moveTo(cx + dw, floorY); x.lineTo(cx + cw / 2 - 10, floorY); x.stroke();
-    const ang = open * 1.35;
-    x.strokeStyle = p.fell ? "#c9a25e" : "#a88b52";
-    x.beginPath(); x.moveTo(cx - dw, floorY); x.lineTo(cx - dw + dw * Math.cos(ang), floorY + dw * Math.sin(ang));
-    x.moveTo(cx + dw, floorY); x.lineTo(cx + dw - dw * Math.cos(ang), floorY + dw * Math.sin(ang)); x.stroke();
-    // shout just before the drop
-    if (p.fell){
-      const sh = at(1.3 + fi * .18, .2) * (1 - at(2.1 + fi * .18, .2));
-      if (sh > 0){
-        const word = SHOUTS[[...p.pid].reduce((a, ch) => a + ch.charCodeAt(0), 0) % 5];
-        x.save(); al(sh); x.translate(cx, floorY - hs * .82); x.rotate(i % 2 ? .08 : -.08);
-        x.font = `900 ${Math.round(cw * .15)}px ${F}`;
-        const bw = x.measureText(word).width + 22, bh = cw * .22;
-        x.fillStyle = "#e5394f";
-        x.beginPath(); (x.roundRect ? x.roundRect(-bw / 2, -bh / 2, bw, bh, 12) : x.rect(-bw / 2, -bh / 2, bw, bh)); x.fill();
-        x.fillStyle = "#fff"; x.textBaseline = "middle"; x.fillText(word, 0, 2); x.restore();
+    // head: losers wobble then drop through; survivors hop at the end
+    let tx = 0, ty = 0, rot = 0, op = 1;
+    if (pl.fell) [tx, ty, rot, op] = kf(pr, [[0,0,0,0,1],[.14,0,0,0,1],[.18,-3,0,-6,1],[.22,3,0,6,1],[.26,0,0,0,1],[.34,0,0,0,1],[.70,0,130,40,.2],[.72,0,130,0,0],[1,0,130,0,0]]);
+    else [ty] = kf(pr, [[0,0],[.72,0],[.78,-12],[.84,0],[.89,-6],[.94,0],[1,0]]);
+    if (op > 0){
+      const hh = 46 * k;
+      x.save(); al(op);
+      x.beginPath(); x.rect(cx - (GW + gap) / 2, y0 - 30 * k, GW + gap, 102 * k); x.clip(); // like the app's stage: gone once below the floor
+      x.translate(cx + tx * k, y0 + hh / 2 + ty * k); x.rotate(rot * Math.PI / 180);
+      x.shadowColor = "rgba(0,0,0,.6)"; x.shadowBlur = 3 * k; x.shadowOffsetY = 2 * k;
+      const img = heads[pl.pid];
+      if (img){ const ar = img.width / img.height, w = Math.min(hh * ar, 50 * k), h = w / ar; x.drawImage(img, -w / 2, hh / 2 - h, w, h); }
+      else { x.font = `${Math.round(30 * k)}px ${F}`; x.textBaseline = "middle"; x.textAlign = "center"; x.fillText("🙂", 0, 0); }
+      x.restore();
+    }
+    // name (fades on the losers)
+    const [no] = pl.fell ? kf(pr, [[0,1],[.6,1],[.8,.25],[1,.25]]) : [1];
+    let nfs = 11 * k; x.font = `600 ${nfs}px ${F}`;
+    while (x.measureText(pl.name).width > GW + gap - 4 && nfs > 7 * k){ nfs -= 1; x.font = `600 ${nfs}px ${F}`; }
+    al(no); x.textAlign = "center"; x.textBaseline = "alphabetic";
+    x.fillStyle = champ && pc > .8 ? "#ffd75e" : "#9aabc6";
+    x.fillText(pl.name, cx, floorY + dh + 3 * k + 10 * k);
+    // shout bubble
+    if (pl.fell){
+      const [so, sc, sy] = kf(pr, [[0,0,.3,0],[.14,0,.3,0],[.20,1,1.1,0],[.44,1,1,8],[.56,0,1,40],[1,0,1,40]]);
+      if (so > 0){
+        const word = SHOUTS[[...pl.pid].reduce((a2, ch) => a2 + ch.charCodeAt(0), 0) % 5];
+        x.save(); al(so); x.font = `700 ${10 * k}px ${F}`;
+        const bw = x.measureText(word).width + 12 * k, bh = 15 * k;
+        x.translate(cx, y0 - 16 * k + bh / 2 + sy * k); x.scale(sc, sc);
+        x.fillStyle = "#fff"; rr(-bw / 2, -bh / 2, bw, bh, 8 * k); x.fill();
+        x.fillStyle = "#111"; x.textBaseline = "middle"; x.fillText(word, 0, k);
+        x.restore();
       }
     }
     // crown drops on the winner
-    if (champ && crownT > 0){
-      al(1); x.save(); x.translate(cx, floorY - hs - 14 - (1 - easeBounce(crownT)) * 300); x.rotate(-.2);
-      x.font = `${Math.round(hs * .55)}px ${F}`; x.textBaseline = "middle"; x.fillText("👑", 0, 0); x.restore();
-    }
-    // name + pick
-    al(at(.5 + i * .06, .3));
-    const gone = p.fell && drop >= 1;
-    let nfs = Math.round(cw * .17); x.font = `700 ${nfs}px ${F}`;
-    while (x.measureText(p.name).width > cw - 12 && nfs > cw * .12){ nfs--; x.font = `700 ${nfs}px ${F}`; }
-    x.fillStyle = gone ? "#ff8a9c" : champ && crownT > 0 ? "#ffd75e" : "#e8eef8";
-    let nm = p.name;
-    while (x.measureText(nm).width > cw - 12 && nm.length > 3) nm = nm.slice(0, -1);
-    const ny = floorY + 48;
-    x.fillText(nm, cx, ny);
-    if (gone){
-      const w = x.measureText(nm).width;
-      x.strokeStyle = "#ff8a9c"; x.lineWidth = 3;
-      x.beginPath(); x.moveTo(cx - w / 2 - 4, ny - cw * .055); x.lineTo(cx + w / 2 + 4, ny - cw * .055); x.stroke();
-    }
-    const tg = at(1.0 + i * .05, .3);
-    if (tg > 0){
-      const tag = p.team == null ? "no pick" : teamShort(p.team);
-      const col = p.fell ? ["#331a17", "#ff6b6b", "#eba49c"] : p.outcome === "win" ? ["#12291c", "#3ecf7a", "#8fd8ac"] : ["#0c1a2e", "#4aa8d8", "#8fe3ff"];
-      al(tg); x.font = `700 ${Math.round(cw * .14)}px ${F}`;
-      const tw = x.measureText(tag).width + 24, th = cw * .22, ty = ny + 18;
-      x.fillStyle = col[0]; x.strokeStyle = col[1]; x.lineWidth = 2;
-      x.beginPath(); (x.roundRect ? x.roundRect(cx - tw / 2, ty, tw, th, 10) : x.rect(cx - tw / 2, ty, tw, th)); x.fill(); x.stroke();
-      x.fillStyle = col[2]; x.fillText(tag, cx, ty + th * .72);
+    if (champ){
+      const [co, cy, cr] = kf(pc, [[0,0,-40,-60],[.76,0,-40,-60],[.88,1,2,-8],[.94,1,-3,-8],[1,1,0,-8]]);
+      if (co > 0){
+        x.save(); al(co); x.translate(cx, y0 - 22 * k + 11 * k + cy * k); x.rotate(cr * Math.PI / 180);
+        x.font = `${22 * k}px ${F}`; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText("👑", 0, 0); x.restore();
+      }
     }
   });
   // caption
-  const cp = easeOut(at(3.0, .5));
+  const cp = easeOut(at(3.7, .5));
   if (cp > 0){
     al(cp);
     const nm = pid => L.players.find(p => p.pid === pid)?.name || "?";
