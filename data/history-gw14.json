@@ -1,0 +1,38 @@
+{
+  "gw": 14,
+  "events": [
+    {
+      "t": 1796485629,
+      "changes": [
+        {
+          "id": 134,
+          "hs": 3,
+          "as": 0,
+          "min": 90,
+          "finished": true
+        },
+        {
+          "id": 131,
+          "hs": 0,
+          "as": 3,
+          "min": 43,
+          "finished": false
+        },
+        {
+          "id": 132,
+          "hs": 0,
+          "as": 1,
+          "min": 43,
+          "finished": false
+        },
+        {
+          "id": 136,
+          "hs": 1,
+          "as": 0,
+          "min": 43,
+          "finished": false
+        }
+      ]
+    }
+  ]
+}

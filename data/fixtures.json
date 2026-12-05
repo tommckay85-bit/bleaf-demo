@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-05T03:41:12Z",
+  "updated": "2026-12-05T15:47:09Z",
   "source": "fantasy.premierleague.com",
   "teams": {
     "1": {
@@ -161,6 +161,7 @@
     "154": "Palmer",
     "156": "Neto",
     "157": "Estêvão",
+    "159": "Caicedo",
     "161": "Lavia",
     "165": "João Pedro",
     "170": "Emegha",
@@ -209,6 +210,7 @@
     "340": "Gelhardt",
     "572": "Tzolakis",
     "586": "Mendy",
+    "589": "Gourna-Douath",
     "617": "Cho",
     "642": "Thomas",
     "304": "O'Shea",
@@ -4475,10 +4477,40 @@
       "kickoff": "2026-12-05T12:30:00Z",
       "h": 6,
       "a": 14,
-      "hs": null,
-      "as": null,
-      "min": 0,
-      "finished": false
+      "hs": 3,
+      "as": 0,
+      "min": 90,
+      "finished": true,
+      "stats": [
+        {
+          "k": "goals_scored",
+          "h": [
+            {
+              "value": 1,
+              "element": 157
+            },
+            {
+              "value": 1,
+              "element": 159
+            },
+            {
+              "value": 1,
+              "element": 170
+            }
+          ],
+          "a": []
+        },
+        {
+          "k": "red_cards",
+          "h": [],
+          "a": [
+            {
+              "value": 1,
+              "element": 627
+            }
+          ]
+        }
+      ]
     },
     {
       "id": 131,
@@ -4486,10 +4518,26 @@
       "kickoff": "2026-12-05T15:00:00Z",
       "h": 2,
       "a": 8,
-      "hs": null,
-      "as": null,
-      "min": 0,
-      "finished": false
+      "hs": 0,
+      "as": 3,
+      "min": 43,
+      "finished": false,
+      "stats": [
+        {
+          "k": "goals_scored",
+          "h": [],
+          "a": [
+            {
+              "value": 2,
+              "element": 223
+            },
+            {
+              "value": 1,
+              "element": 211
+            }
+          ]
+        }
+      ]
     },
     {
       "id": 132,
@@ -4497,10 +4545,22 @@
       "kickoff": "2026-12-05T15:00:00Z",
       "h": 3,
       "a": 11,
-      "hs": null,
-      "as": null,
-      "min": 0,
-      "finished": false
+      "hs": 0,
+      "as": 1,
+      "min": 43,
+      "finished": false,
+      "stats": [
+        {
+          "k": "goals_scored",
+          "h": [],
+          "a": [
+            {
+              "value": 1,
+              "element": 589
+            }
+          ]
+        }
+      ]
     },
     {
       "id": 136,
@@ -4508,10 +4568,22 @@
       "kickoff": "2026-12-05T15:00:00Z",
       "h": 13,
       "a": 12,
-      "hs": null,
-      "as": null,
-      "min": 0,
-      "finished": false
+      "hs": 1,
+      "as": 0,
+      "min": 43,
+      "finished": false,
+      "stats": [
+        {
+          "k": "goals_scored",
+          "h": [
+            {
+              "value": 1,
+              "element": 346
+            }
+          ],
+          "a": []
+        }
+      ]
     },
     {
       "id": 137,
