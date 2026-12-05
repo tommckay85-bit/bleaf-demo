@@ -480,6 +480,15 @@ assert.strictEqual(ls.pot, 40, 'pot = buy-in x entrants');
 assert.strictEqual(ls.pickGw, null, 'no more picks once won');
 assert.strictEqual(run('lmsOutcome(2, 5)'), 'win', 'away win counts');
 assert.deepStrictEqual(runJ('lmsUsedTeams("tom", 3)'), { 1:1, 5:2 }, 'used teams tracked per round');
+// share video: the Last Man scene for each settled week
+const lc1 = runJ('lmsCardData(1)');
+assert.deepStrictEqual(lc1.players.filter(p => p.fell).map(p => p.pid).sort(), ['dave','gaz'], 'video scene: dave and gaz drop in GW1');
+assert.strictEqual(lc1.left, 2, 'two left standing after GW1');
+assert.strictEqual(lc1.players.find(p => p.pid === 'gaz').team, null, 'no pick shows as no pick');
+const lc2 = runJ('lmsCardData(2)');
+assert.deepStrictEqual([lc2.players.length, lc2.champ, lc2.pot], [2, 'tom', 40], 'video scene: GW2 crowns tom, £40 pot');
+assert.strictEqual(run('cardSecs({ lms: lc })'.replace('lc', 'lmsCardData(2)')) > run('CARD_VIDEO_SECS'), true, 'video runs longer with the Last Man scene');
+assert.strictEqual(run('lmsCardData(5)'), null, 'no scene for a week not played');
 // everyone out in the same week -> everyone survives it
 run(`LMS.round = { id:'rB', no:2, startGw:1, entrants:['tom','sam'], paid:{} }; LMS_PICKS = {};
 const Q = (gw, pid, team) => LMS_PICKS['rB_gw'+gw+'_'+pid] = { round:'rB', gw, pid, team };
@@ -516,6 +525,7 @@ assert.strictEqual(runJ('lmsState()').winners, null, 'a one-man round never reso
 run(`LMS = { enabled:false, buyIn:5, round:null, history:[] }; LMS_PICKS = {}`);
 assert.strictEqual(run('lmsState()'), null);
 assert.strictEqual(run('lmsNudgeHtml()'), '', 'no nudge when switched off');
+assert.strictEqual(run('lmsCardData(1)'), null, 'no Last Man scene in the video when switched off');
 console.log('LAST-MAN-STANDING TESTS PASSED');
 
 // --- race chart: when does each player get knocked out (explosion timing) ---
