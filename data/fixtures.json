@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-06T17:14:21Z",
+  "updated": "2026-12-06T17:14:58Z",
   "source": "fantasy.premierleague.com",
   "teams": {
     "1": {
@@ -289,6 +289,7 @@
     "112": "Van Hecke",
     "401": "Marmoush",
     "508": "Davies",
+    "512": "Kudus",
     "514": "Tel",
     "515": "Maddison",
     "516": "Bentancur",
@@ -4758,10 +4759,22 @@
       "kickoff": "2026-12-06T16:30:00Z",
       "h": 19,
       "a": 1,
-      "hs": 0,
+      "hs": 1,
       "as": 0,
-      "min": 36,
-      "finished": false
+      "min": 42,
+      "finished": false,
+      "stats": [
+        {
+          "k": "goals_scored",
+          "h": [
+            {
+              "value": 1,
+              "element": 512
+            }
+          ],
+          "a": []
+        }
+      ]
     },
     {
       "id": 145,
