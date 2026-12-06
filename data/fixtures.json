@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-06T03:19:52Z",
+  "updated": "2026-12-06T15:48:52Z",
   "source": "fantasy.premierleague.com",
   "teams": {
     "1": {
@@ -195,6 +195,7 @@
     "242": "George",
     "249": "Barry",
     "649": "Maitland-Niles",
+    "256": "Tete",
     "261": "Iwobi",
     "264": "Bobb",
     "268": "King",
@@ -202,6 +203,7 @@
     "271": "Muniz",
     "569": "Gonzalo",
     "570": "Palacios",
+    "635": "Larsson",
     "240": "Iroegbunam",
     "279": "Ajayi",
     "286": "Belloumi",
@@ -275,6 +277,7 @@
     "461": "Touré",
     "464": "Wissa",
     "465": "Osula",
+    "593": "Dedić",
     "167": "Delap",
     "469": "N.Williams",
     "471": "Milenković",
@@ -295,6 +298,7 @@
     "526": "Solanke",
     "601": "Williams-Barnett",
     "501": "Danso",
+    "534": "Hume",
     "535": "Alderete",
     "536": "Reinildo",
     "541": "Meunier",
@@ -4685,10 +4689,35 @@
       "kickoff": "2026-12-06T14:00:00Z",
       "h": 9,
       "a": 10,
-      "hs": null,
-      "as": null,
-      "min": 0,
-      "finished": false
+      "hs": 2,
+      "as": 2,
+      "min": 83,
+      "finished": false,
+      "stats": [
+        {
+          "k": "goals_scored",
+          "h": [
+            {
+              "value": 1,
+              "element": 236
+            },
+            {
+              "value": 1,
+              "element": 249
+            }
+          ],
+          "a": [
+            {
+              "value": 1,
+              "element": 256
+            },
+            {
+              "value": 1,
+              "element": 635
+            }
+          ]
+        }
+      ]
     },
     {
       "id": 138,
@@ -4696,10 +4725,32 @@
       "kickoff": "2026-12-06T14:00:00Z",
       "h": 17,
       "a": 20,
-      "hs": null,
-      "as": null,
-      "min": 0,
-      "finished": false
+      "hs": 0,
+      "as": 1,
+      "min": 78,
+      "finished": false,
+      "stats": [
+        {
+          "k": "goals_scored",
+          "h": [],
+          "a": [
+            {
+              "value": 1,
+              "element": 534
+            }
+          ]
+        },
+        {
+          "k": "red_cards",
+          "h": [
+            {
+              "value": 1,
+              "element": 593
+            }
+          ],
+          "a": []
+        }
+      ]
     },
     {
       "id": 140,
