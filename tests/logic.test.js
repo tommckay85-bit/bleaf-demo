@@ -576,6 +576,37 @@ assert.ok(!run(`avatarImg('tom','ava-sm')`).includes('iou'), 'kitty off: no stam
 run(`AVATARS = {}; LMS = { enabled:false, buyIn:5, round:null, history:[] }; GAMEWEEKS = {}`);
 console.log('KITTY TESTS PASSED');
 
+// --- costumes, nicknames and the Monkey as a ghost player ---
+run(`PLAYERS = { tom:{ name:'Tom', active:true }, sam:{ name:'Sam', active:true }, gaz:{ name:'Gaz', active:true } }; MYPID = 'tom'; ME = PLAYERS.tom;
+GAMEWEEKS = {
+  gw1: { finalized:true, table:[{pid:'gaz',name:'Gaz',pts:30,rank:1},{pid:'tom',name:'Tom',pts:20,rank:2},{pid:'sam',name:'Sam',pts:0,rank:3}], winners:[{pid:'gaz'}] },
+  gw2: { finalized:true, table:[{pid:'tom',name:'Tom',pts:30,rank:1},{pid:'sam',name:'Sam',pts:20,rank:2},{pid:'gaz',name:'Gaz',pts:6,rank:3}], winners:[{pid:'tom'}] } };
+AVATARS = { tom:'data:image/png;base64,AAAA', gaz:'data:image/png;base64,AAAA', sam:'data:image/png;base64,AAAA' }; KITTY_BAL = null;`);
+assert.ok(run(`avatarImg('tom','ava-sm')`).includes('class="hat"'), 'last week\'s winner wears the crown');
+assert.ok(run(`avatarImg('gaz','ava-sm')`).includes('class="cnose"'), 'last week\'s wooden spoon wears the clown nose');
+assert.ok(!/hat|cnose/.test(run(`avatarImg('sam','ava-sm')`)), 'everyone else is unadorned (GW1 costumes are gone)');
+assert.strictEqual(run(`canNickname('gaz')`), true, 'the winner can rename the spoon');
+assert.strictEqual(run(`canNickname('sam')`), false, '...nobody else');
+run(`NICKS = { gw2: { gw:2, by:'tom', names:{ gaz:'Gazza Two-Points' } }, gw1: { gw:1, by:'gaz', names:{ sam:'Samwise the Useless' } } }; applyNicknames();`);
+assert.strictEqual(run(`PLAYERS.gaz.name`), 'Gazza Two-Points', 'the nickname shows wherever the name does');
+assert.strictEqual(run(`realName('gaz')`), 'Gaz', 'real name kept');
+assert.strictEqual(run(`PLAYERS.sam.name`), 'Sam', 'an old week\'s nickname has expired');
+run(`MYPID = 'sam'; ME = PLAYERS.sam`);
+assert.strictEqual(run(`canNickname('gaz')`), false, 'not the winner: no renaming');
+run(`MYPID = 'tom'; ME = PLAYERS.tom; NICKS = {}; applyNicknames();`);
+assert.strictEqual(run(`PLAYERS.gaz.name`), 'Gaz', 'nickname removed: real name back');
+// the Monkey plays every week
+run(`CONFIG = { result:6, exact:10, monkey:true }`);
+const mks = runJ('monkeyScore(2)');
+assert.ok(mks && Number.isInteger(mks.pts), 'the Monkey scores a week (' + JSON.stringify(mks) + ')');
+const below = runJ(`beatenByMonkey(2).map(r => r.pid)`);
+assert.deepStrictEqual(below, runJ(`GAMEWEEKS.gw2.table.filter(r => r.pts < monkeyScore(2).pts).map(r => r.pid)`), 'beaten-by-a-monkey = finished below its score');
+if (below.length) assert.ok(runJ('seasonBadges()')[below[0]].some(b => b.key === 'monkeyed'), 'and they get the badge');
+assert.ok(run('monkeySlide(2).html').includes('The Monkey'), 'recap has a Monkey slide');
+run(`CONFIG = { result:6, exact:10, monkey:false }; AVATARS = {}; GAMEWEEKS = {}; NICKS = {}`);
+assert.strictEqual(run('monkeySlide(2)'), null, 'Monkey off: no Monkey slide');
+console.log('COSTUME / NICKNAME / MONKEY-GHOST TESTS PASSED');
+
 // --- race chart: when does each player get knocked out (explosion timing) ---
 // GW3: 301 LIV v ARS, 302 NEW v CHE, 303 MCI v MUN, 304 EVE v TOT, 305 WHU v AVL
 run(`GAMEWEEKS = {}; MYPID = 'tom';

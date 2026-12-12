@@ -700,8 +700,18 @@ code{background:var(--bg2);border:1px solid var(--line);border-radius:4px;paddin
 .iouwrap{position:relative;display:inline-block;vertical-align:middle}
 .iouwrap.blk{display:block;width:fit-content;margin:0 auto 2px}
 .iouwrap.blk .ava{margin:0}
+.iouwrap .ava-sm{margin-right:0}
+.iouwrap:has(.ava-sm){margin-right:7px}
+.hat{position:absolute;left:50%;transform:translateX(-50%) rotate(-12deg);top:-42%;font-size:55%;line-height:1;pointer-events:none;filter:drop-shadow(0 1px 2px rgba(0,0,0,.6))}
+.iouwrap:has(.ava-sm) .hat{font-size:13px;top:-10px}
+.iouwrap:has(.ava-th) .hat{font-size:14px;top:-11px}
+.iouwrap:has(.ava-h2h) .hat{font-size:38px;top:-28px}
+.iouwrap:has(.ava-pc) .hat{font-size:52px;top:-38px}
+.cnose{position:absolute;left:50%;top:57%;width:24%;aspect-ratio:1;border-radius:50%;transform:translate(-50%,-50%);background:radial-gradient(circle at 35% 30%,#ffb3b3 0 12%,#ff2a45 30%,#b0001c 100%);box-shadow:0 1px 3px rgba(0,0,0,.5);pointer-events:none}
+.nick{font-size:11px;color:var(--gold);font-style:italic}
+tr.ghostrow td{opacity:.6;font-style:normal;border-top:1px dashed var(--line)}
 .iou{position:absolute;left:50%;bottom:-1px;transform:translateX(-50%) rotate(-14deg);font:900 8px/1 "Inter",sans-serif;letter-spacing:.06em;color:#ff3355;border:1.5px solid #ff3355;border-radius:3px;padding:1px 2px;background:rgba(10,0,4,.7);pointer-events:none}
-.iouwrap:has(.ava-sm) .iou{left:calc(50% - 3.5px)}
+
 .kcard{max-width:420px;width:100%;text-align:left;max-height:88vh;overflow:auto}
 .kbal{font:900 46px/1 "Inter",sans-serif;text-align:center;margin:6px 0 4px}
 .kbal.neg{color:#ff8a9c}.kbal.pos{color:var(--green)}
@@ -992,6 +1002,7 @@ let SETTLEMENTS = [];                         // past pay-outs (money resets)
 let KITTY = { enabled: false, startGw: null, topup: 20, payLink: "", bank: {}, entries: [] };
 let KITTY_CLAIMS = {};   // pid -> { pid, amt, at } "I've paid" waiting for the admin
 let KITTY_BAL = null;    // pid -> balance, refreshed on every render
+let NICKS = {};          // gwN -> { gw, by, names: { pid: nickname } }
 let PLAYERS = {};                             // pid -> player doc
 let CODES = {};                               // pid -> code (admins only)
 let GAMEWEEKS = {};                           // "gw5" -> gameweek doc
@@ -1105,6 +1116,7 @@ function startSubscriptions(){
   if (subsStarted) return; subsStarted = true;
   DB.collection("players").onSnapshot(snap => {
     PLAYERS = {}; snap.forEach(d => PLAYERS[d.id] = d.data());
+    applyNicknames();
     ME = PLAYERS[MYPID] || null;
     if (!ME || ME.active === false){ AUTH.signOut(); return; }
     show("app"); renderChrome(); renderAll();
@@ -1118,7 +1130,8 @@ function startSubscriptions(){
   });
   DB.collection("gameweeks").onSnapshot(snap => {
     GAMEWEEKS = {}; snap.forEach(d => GAMEWEEKS[d.id] = d.data());
-    if (ME) renderAll();
+    applyNicknames();
+    if (ME){ renderChrome(); renderAll(); }
   });
   DB.collection("config").doc("messages").onSnapshot(d => {
     const m = d.exists ? d.data() : {};
@@ -1142,6 +1155,11 @@ function startSubscriptions(){
               bank: x.bank || {}, entries: Array.isArray(x.entries) ? x.entries : [] };
     if (ME) renderAll();
   });
+  DB.collection("nicknames").onSnapshot(snap => {
+    NICKS = {}; snap.forEach(d => NICKS[d.id] = d.data());
+    applyNicknames();
+    if (ME){ renderChrome(); renderAll(); }
+  }, err => console.warn("nicknames not readable (add the nicknames rules block)", err));
   DB.collection("kittyClaims").onSnapshot(snap => {
     KITTY_CLAIMS = {}; snap.forEach(d => KITTY_CLAIMS[d.id] = d.data());
     if (ME) renderAll();
@@ -1820,6 +1838,72 @@ function moneyAgg(){
   return rows;
 }
 
+/* ---------- winner renames the loser ---------- */
+// The latest finalised week's winner(s) can give the wooden spoon a nickname.
+// It shows wherever their name does until the next week is finalised; their
+// real name is kept in realName (admin screens and finalised tables use it).
+function latestFinalGw(){ const w = finalisedWeeks(); return w.length ? w[w.length - 1].gw : null; }
+function applyNicknames(){
+  for (const p of Object.values(PLAYERS)) if (p.realName){ p.name = p.realName; delete p.realName; }
+  const gw = latestFinalGw(), n = gw !== null ? NICKS["gw" + gw] : null;
+  if (n && n.names) for (const [pid, nick] of Object.entries(n.names)){
+    const p = PLAYERS[pid];
+    if (p && nick){ p.realName = p.name; p.name = String(nick).slice(0, 24); }
+  }
+  if (MYPID) ME = PLAYERS[MYPID] || ME;
+}
+const realName = pid => PLAYERS[pid]?.realName || PLAYERS[pid]?.name || pid;
+function canNickname(pid){
+  const c = weekCostumes();
+  return c.gw !== null && c.crown.has(MYPID) && c.clown.has(pid);
+}
+async function setNickname(pid){
+  if (!canNickname(pid)) return;
+  const gw = weekCostumes().gw, cur = NICKS["gw" + gw]?.names?.[pid] || "";
+  const v = prompt(`👑 Winner's privilege: what's ${realName(pid)} called until the next week's done? (blank to undo)`, cur);
+  if (v === null) return;
+  const names = { ...(NICKS["gw" + gw]?.names || {}) };
+  if (v.trim()) names[pid] = v.trim().slice(0, 24); else delete names[pid];
+  try {
+    await DB.collection("nicknames").doc("gw" + gw).set({ gw, by: MYPID, names });
+    NICKS["gw" + gw] = { gw, by: MYPID, names };
+    applyNicknames(); renderChrome(); renderAll();
+    if (!$("pc-overlay")?.classList.contains("hidden")) openPlayer(pid);
+  } catch(e){ alert(e.code === "permission-denied" ? "Couldn't save — the database isn't set up for nicknames yet (admin: add the nicknames rules block)." : "Couldn't save: " + e.message); }
+}
+
+/* ---------- the Monkey as a ghost player ---------- */
+// Every week the Monkey plays too (its own random picks). It can't win
+// anything, but anyone who finishes below it gets reminded.
+function monkeyScore(gw){
+  const fx = gwFixtures(gw), g = GAMEWEEKS["gw" + gw];
+  const pts = g?.finalized ? (g.pointsUsed || CONFIG) : CONFIG;
+  let total = 0, exact = 0, played = 0;
+  for (const f of fx){
+    const res = g?.finalized ? fixtureResult(gw, f) : fixtureResultLive(gw, f);
+    if (!res) continue;
+    played++;
+    const pk = monkeyPick("monkey", f.id);
+    if (pk.h === res.h && pk.a === res.a){ total += pts.exact; exact++; }
+    else if (Math.sign(pk.h - pk.a) === Math.sign(res.h - res.a)) total += pts.result;
+  }
+  return played ? { pts: total, exact } : null;
+}
+function beatenByMonkey(gw){
+  const g = GAMEWEEKS["gw" + gw], m = monkeyScore(gw);
+  if (!g?.finalized || !g.table || !m) return [];
+  return g.table.filter(r => r.pts < m.pts);
+}
+function monkeySlide(gw){
+  if (CONFIG.monkey !== true) return null;
+  const m = monkeyScore(gw);
+  if (!m) return null;
+  const lost = beatenByMonkey(gw), nm = r => esc(r.pid === MYPID ? "You" : (PLAYERS[r.pid]?.name || r.name));
+  return { html: `<div class="rc-lbl">🐒 The Monkey's week</div><div class="rc-face" style="font-size:92px;line-height:1">🐒</div>
+    <div class="rc-big">${m.pts} pts</div><div class="rc-sub">random picks, every game${m.exact ? ` · ${m.exact} exact (somehow)` : ""}</div>
+    <p class="rc-msg">${lost.length ? `Beaten by a monkey: <b>${lost.map(nm).join(", ")}</b>. ${lost.some(r => r.pid === MYPID) ? "Including you. Sit with that." : "Thoughts and prayers."}` : "Everyone beat the Monkey. Low bar — cleared."}</p>` };
+}
+
 /* ---------- the kitty ---------- */
 const fmtSigned = n => (round2(n) < 0 ? "−" : "") + fmtMoney(Math.abs(n));
 function kittyOn(){ return !!KITTY.enabled && KITTY.startGw !== null && KITTY.startGw !== undefined; }
@@ -2054,14 +2138,31 @@ function pickMsg(cat, builtins, seed, subs, pid){
   return msg;
 }
 // ---- player heads ----
+// Last finalised week: the winner wears a crown and the wooden spoon a clown
+// nose — on every head of theirs in the app — until the next week is finalised.
+let COSTUME_CACHE = { key: null, v: null };
+function weekCostumes(){
+  const key = Object.keys(GAMEWEEKS).length + ":" + Object.values(GAMEWEEKS).filter(g => g.finalized).length;
+  if (COSTUME_CACHE.key === key) return COSTUME_CACHE.v;
+  const w = finalisedWeeks(), g = w[w.length - 1], v = { crown: new Set(), clown: new Set(), gw: g?.gw ?? null };
+  if (g){
+    (g.winners?.length ? g.winners : g.table.filter(r => r.rank === 1)).forEach(x => v.crown.add(x.pid));
+    const max = Math.max(...g.table.map(r => r.rank || 1));
+    if (max > 1) g.table.filter(r => r.rank === max).forEach(x => v.clown.add(x.pid));
+  }
+  COSTUME_CACHE = { key, v };
+  return v;
+}
 function avatarImg(pid, cls){
   const src = AVATARS[pid];
   if (!src) return "";
   const img = `<img class="ava ${cls||""}" src="${src}" data-pid="${esc(pid)}" alt="">`;
+  const c = weekCostumes(), owes = KITTY_BAL && KITTY_BAL[pid] < 0;
+  const crown = c.crown.has(pid), clown = c.clown.has(pid) && !crown;
+  if (!owes && !crown && !clown) return img;
+  const tip = [crown ? `GW ${c.gw} champion` : "", clown ? `GW ${c.gw} wooden spoon` : "", owes ? `owes the kitty ${fmtMoney(-KITTY_BAL[pid])}` : ""].filter(Boolean).join(" · ");
   // in the red with the kitty: IOU stamp until they pay up
-  if (KITTY_BAL && KITTY_BAL[pid] < 0)
-    return `<span class="iouwrap${/ava-th|ava-h2h/.test(cls || "") ? " blk" : ""}" title="owes the kitty ${fmtMoney(-KITTY_BAL[pid])}">${img}<b class="iou">IOU</b></span>`;
-  return img;
+  return `<span class="iouwrap${/ava-th|ava-h2h|ava-pc/.test(cls || "") ? " blk" : ""}" title="${tip}">${img}${crown ? '<span class="hat">👑</span>' : ""}${clown ? '<span class="cnose"></span>' : ""}${owes ? '<b class="iou">IOU</b>' : ""}</span>`;
 }
 // Mathematically out of the week: a red paintbrush X across their head
 // (thumbnails), and an OUT rubber stamp when the head is tapped and zoomed.
@@ -2548,7 +2649,8 @@ function recapSlides(gw){
     const losers = t.filter(r => r.rank === max), names = losers.map(l => l.name).join(" & ");
     slides.push({ html: `<div class="rc-lbl">🥄 Wooden spoon</div><div id="rc-spoon" class="roast-spoon rc-face"></div>
         <div class="rc-big red">${losers.map(fn).join(" & ")}</div><div class="rc-sub">${losers[0].pts} pts${losers.some(l => l.pid === MYPID) ? " — yes, you" : ""}</div>
-        <p class="rc-msg">${esc(pickMsg("loser", ROASTS, gw, { name: names, pts: losers[0].pts }, losers.length === 1 ? losers[0].pid : null))}</p>`,
+        <p class="rc-msg">${esc(pickMsg("loser", ROASTS, gw, { name: names, pts: losers[0].pts }, losers.length === 1 ? losers[0].pid : null))}</p>
+        ${gw === latestFinalGw() && losers.some(l => canNickname(l.pid)) ? `<div class="nagbtns" style="justify-content:center">${losers.filter(l => canNickname(l.pid)).map(l => `<button class="btn btn-gold" onclick="setNickname('${esc(l.pid)}')">✍️ Rename ${esc(realName(l.pid).split(" ")[0])} for the week</button>`).join("")}</div>` : ""}`,
       after: () => flushFace("rc-spoon", losers.map(l => l.pid)) });
   }
   if (typeof monkeySlide === "function"){ const m = monkeySlide(gw); if (m) slides.push(m); }
@@ -2985,6 +3087,7 @@ const BADGES = {
   hattrick: { e:"🎩", t:"Hat-trick",       d:"3+ exact scores in one week" },
   b2b:      { e:"👑", t:"Back-to-back",    d:"won two weeks running" },
   duck:     { e:"🦆", t:"Duck",            d:"scored nothing all week" },
+  monkeyed: { e:"🐒", t:"Beaten by a Monkey", d:"finished below the Monkey's random picks" },
 };
 function finalisedWeeks(){
   return Object.entries(GAMEWEEKS)
@@ -2996,7 +3099,7 @@ function finalisedWeeks(){
 // achievements (the rest) are kept for good once earned, with a count.
 function seasonBadges(){
   const st = {};
-  const get = pid => st[pid] || (st[pid] = { exact:0, won:0, spoon:0, blanks:0, hattrick:0, b2b:0, duck:0 });
+  const get = pid => st[pid] || (st[pid] = { exact:0, won:0, spoon:0, blanks:0, hattrick:0, b2b:0, duck:0, monkeyed:0 });
   let prevWin = new Set(), prevGw = null;
   for (const g of finalisedWeeks()){
     const maxRank = Math.max(...g.table.map(r => r.rank || 1));
@@ -3011,6 +3114,7 @@ function seasonBadges(){
       if (win.has(r.pid) && prevGw === g.gw - 1 && prevWin.has(r.pid)) s.b2b++;
       if (!r.pts) s.duck++;
     }
+    if (CONFIG.monkey === true) for (const r of beatenByMonkey(g.gw)) get(r.pid).monkeyed++;
     prevWin = win; prevGw = g.gw;
   }
   const out = {};
@@ -3019,14 +3123,14 @@ function seasonBadges(){
     const best = Math.max(0, ...Object.values(st).map(s => s[stat]));
     if (best > 0) for (const [pid,s] of Object.entries(st)) if (s[stat] === best) add(pid, key, best);
   }
-  for (const key of ["hattrick", "b2b", "duck"])
+  for (const key of ["hattrick", "b2b", "duck", "monkeyed"])
     for (const [pid,s] of Object.entries(st)) if (s[key]) add(pid, key, s[key]);
   return out;
 }
 function badgeChips(list){
   return (list || []).map(b => {
     const B = BADGES[b.key];
-    const ach = ["hattrick","b2b","duck"].includes(b.key);
+    const ach = ["hattrick","b2b","duck","monkeyed"].includes(b.key);
     const n = b.key === "banker" ? fmtMoney(b.n) : b.n;
     return `<span class="bdg" title="${esc(B.t)} — ${esc(B.d)} (${esc(n)})">${B.e}${ach && b.n > 1 ? `<sub>×${b.n}</sub>` : ""}</span>`;
   }).join("");
@@ -3165,7 +3269,7 @@ function playerCardHtml(pid){
   const bd = seasonBadges()[pid] || [];
   const you = pid === MYPID;
   let html = `<div class="pc-top">${avatarImg(pid, "ava-pc") || `<div class="pc-blank">🙂</div>`}
-    <div class="pc-name">${esc(p.name || nameOfAny(pid))}</div>
+    <div class="pc-name">${esc(p.name || nameOfAny(pid))}</div>${p.realName ? `<div class="nick">real name ${esc(p.realName)} · renamed by the GW ${weekCostumes().gw} winner</div>` : ""}
     <div class="pc-sub">${idx >= 0 ? `${ordinal(idx + 1)} of ${rows.length} this season` : "No finalised weeks yet"}${kittyOn() ? ` · kitty ${fmtSigned(kittyBal(pid))}` : ""}</div></div>
     <div class="pc-stats">
       <div class="pc-stat"><b style="color:var(--gold)">${me?.wins ?? 0}</b><span>wins</span></div>
@@ -3183,7 +3287,7 @@ function playerCardHtml(pid){
   const nl = nemesisLines(pid);
   if (nl) html += `<div class="pc-sec">${nl}</div>`;
   if (!you && headToHead(MYPID, pid).weeks) html += `<div class="pc-sec"><h3>⚔️ You v ${esc((p.name || "").split(" ")[0])}</h3>${h2hFightHtml(pid)}</div>`;
-  html += `<div class="pc-btns">${you && kittyOn() ? `<button class="btn btn-gold" onclick="closePlayer();openKitty()">💰 My kitty</button>` : ""}
+  html += `<div class="pc-btns">${canNickname(pid) ? `<button class="btn btn-gold" onclick="setNickname('${esc(pid)}')">✍️ Rename ${esc(realName(pid).split(" ")[0])} for the week</button>` : ""}${you && kittyOn() ? `<button class="btn btn-gold" onclick="closePlayer();openKitty()">💰 My kitty</button>` : ""}
     ${you ? `<button class="btn" onclick="AUTH.signOut()">Sign out</button>` : ""}<button class="btn" onclick="closePlayer()">Close</button></div>`;
   return html;
 }
@@ -4464,6 +4568,8 @@ function weekParts(gw){
       <td class="rank">${r.rank===1?'<span class="medal">🥇</span>':r.rank===2?'<span class="medal">🥈</span>':r.rank}</td>
       <td>${faceOrDead(r.pid, "ava-sm", dead, true)}${esc(r.name)}${dead?' <span title="mathematically out of the running">💀</span>':""}${r.monkey ? `<span class="mkytag" title="the Monkey picked ${r.monkey} game${r.monkey > 1 ? "s" : ""} for them">🐒×${r.monkey}</span>` : ""}</td><td class="num"><b>${r.pts}</b></td><td class="num">${r.exact}</td><td class="num">${r.correct}</td></tr>`;
   }
+  const mk = CONFIG.monkey === true ? monkeyScore(gw) : null;
+  if (mk && table.length) html += `<tr class="ghostrow" title="random picks every game — can't win anything"><td class="rank">🐒</td><td><i>The Monkey</i> <span class="faint">${table.filter(r => r.pts < mk.pts).length ? `· ${table.filter(r => r.pts < mk.pts).length} below it` : "· everyone's beating it"}</span></td><td class="num">${mk.pts}</td><td class="num">${mk.exact}</td><td class="num"></td></tr>`;
   if (!table.length) html += `<tr><td colspan="5" class="muted">No players in this week.</td></tr>`;
   html += `</table></div></div>`;
 
@@ -4725,7 +4831,7 @@ function renderAdmin(){
     const code = CODES[pid];
     html += `<div class="pcard">
       <div class="pline">
-        <b class="pname">${esc(p.name)}</b>
+        <b class="pname">${esc(p.realName || p.name)}</b>${p.realName ? ` <span class="nick">aka ${esc(p.name)}</span>` : ""}
         ${p.admin?'<span class="pill adm">Admin</span>':""}
         <span class="pspace"></span>
         ${gw!==null?`<button class="btn btn-sm" onclick="toggleOut(${gw},'${pid}')" title="${out ? "Tap to bring them back in from GW " + gw : "Tap to sit them out from GW " + gw + " until you bring them back"}">${out?`<span class="pill out">Out${p.outFrom != null && gw >= p.outFrom ? " since GW" + p.outFrom : ""}</span>`:'<span class="pill in">In</span>'}</button>`:""}
@@ -4882,7 +4988,7 @@ async function setPlayer(pid, patch){
   await DB.collection("players").doc(pid).set(patch, { merge:true });
 }
 async function renamePlayer(pid){
-  const name = prompt("New name for " + (PLAYERS[pid]?.name || "player") + ":", PLAYERS[pid]?.name || "");
+  const name = prompt("New name for " + realName(pid) + ":", realName(pid));
   if (name && name.trim()) await setPlayer(pid, { name: name.trim() });
 }
 async function retirePlayer(pid, name){
@@ -4997,7 +5103,7 @@ async function saveOverrides(gw){
   const m = $("ov-msg"); if (m){ m.textContent = "Saved ✓"; m.style.color="var(--green)"; }
 }
 async function finalizeGw(gw){
-  const rows = scoreWeek(gw);
+  const rows = scoreWeek(gw).map(r => ({ ...r, name: realName(r.pid) }));
   if (!rows.length){ alert("No players in this gameweek."); return; }
   const winners = rows.filter(r=>r.rank===1).map(r=>({pid:r.pid,name:r.name,pts:r.pts}));
   const second = rows.find(r=>r.rank>1)?.rank;
@@ -5012,7 +5118,7 @@ async function finalizeGw(gw){
     monthKey: monthKeyOf(gw),
     pointsUsed: { result: CONFIG.result, exact: CONFIG.exact },
     stakeUsed: money.stake, pot: money.pot, payouts: money.payouts,
-    table: rows, winners, runnersUp
+    table: rows, winners, runnersUp, winnerPids: winners.map(w => w.pid)
   }, { merge:true });
 }
 async function unfinalizeGw(gw){
