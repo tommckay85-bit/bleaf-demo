@@ -462,7 +462,8 @@ assert.deepStrictEqual([h.weeks, h.aAbove, h.bAbove, h.aPts, h.bPts], [2,1,1,42,
 const nb = runJ(`nemesisOf('tom')`);
 assert.strictEqual(nb.nemesis.pid, 'dave', 'nemesis: dave finished above tom every week');
 assert.strictEqual(nb.bunny.pid, 'gaz', 'bunny: tom finished above gaz every week');
-assert.ok(run('h2hHtml()').includes('Your nemesis: Dave'), 'h2h panel names the nemesis');
+assert.ok(run(`playerCardHtml('tom')`).includes('Your nemesis: Dave'), 'your card names the nemesis');
+assert.ok(run(`playerCardHtml('gaz')`).includes('You v Gaz'), "a mate's card has the head-to-head");
 // share card data
 const cd = runJ('resultCardData(2)');
 assert.strictEqual(cd.winners[0].name, 'Dave');

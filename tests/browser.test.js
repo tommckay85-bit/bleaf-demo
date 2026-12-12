@@ -448,7 +448,7 @@ const FIREBASE_STUB = `
   // ---- leaderboard ----
   await page.click('[data-tab=board]'); await page.waitForTimeout(200);
   const board = await page.textContent('#tab-board');
-  assert(board.includes('Roll of honour'), 'roll of honour renders');
+  assert(!board.includes('Roll of honour') && !board.includes('Head to head'), 'leaderboard is just the table (roll of honour and h2h live in player cards)');
   const seasonStrip = await page.textContent('#tab-board .pulsestrip');
   assert(/weekly wins/i.test(seasonStrip), 'season pulse strip renders');
   assert(/clear of|behind/i.test(seasonStrip), 'season strip shows gap to rival');
@@ -677,13 +677,19 @@ const FIREBASE_STUB = `
   await page.click('[data-tab=board]'); await page.waitForTimeout(200);
   const boardTxt = await page.textContent('#tab-board');
   assert((await page.$$('#tab-board .bdgs .bdg')).length >= 3, 'badge chips beside names');
-  assert(boardTxt.includes('Badges') && boardTxt.includes('Wooden Spoonist') && boardTxt.includes('Sniper'), 'badge legend panel');
-  assert(boardTxt.includes('Head to head') && boardTxt.includes('Your nemesis: Dave') && boardTxt.includes('Your bunny: Gaz'), 'nemesis and bunny named');
-  assert((await page.$$('#tab-board .h2hcard img.ava-h2h')).length >= 1, 'h2h card shows heads');
-  await page.selectOption('#tab-board .panelhead select', 'sam');
-  await page.waitForTimeout(150);
-  assert((await page.textContent('#tab-board .h2hcard')).includes('Sam'), 'picking a rival swaps the h2h card');
-  await page.screenshot({ path: OUT + '/shot-17-board-badges.png', fullPage: true });
+  // your own card: tap your name in the header
+  await page.click('#who-name'); await page.waitForTimeout(150);
+  const myCard = await page.textContent('#pc-card');
+  assert(myCard.includes('Your nemesis: Dave') && myCard.includes('Your bunny: Gaz'), 'your card names your nemesis and bunny');
+  assert(myCard.includes('Sign out'), 'sign out lives on your own card');
+  await page.click('#pc-card button:has-text("Close")'); await page.waitForTimeout(100);
+  // someone else's card: tap their row
+  await page.click('#tab-board tr.tap:has-text("Gaz") td.rank'); await page.waitForTimeout(150);
+  const gazCard = await page.textContent('#pc-card');
+  assert(gazCard.includes('Wooden Spoonist') && gazCard.includes('Trophy cabinet'), "a player's card shows badges and trophies");
+  assert((await page.$$('#pc-card .h2hcard img.ava-h2h')).length >= 1 && gazCard.includes('You v Gaz'), 'card has the head-to-head fight');
+  await page.screenshot({ path: OUT + '/shot-17-player-card.png' });
+  await page.click('#pc-card button:has-text("Close")'); await page.waitForTimeout(100);
 
   // ---- score popup: tap anywhere on the score boxes ----
   await page.click('[data-tab=predict]'); await page.waitForTimeout(150);
@@ -807,10 +813,11 @@ const FIREBASE_STUB = `
   assert((await page.$$('#toasts .tface')).length === 3, 'goal toast shows the heads it affects');
   assert(!!(await page.$('#toasts .tface.sad')) && !!(await page.$('#toasts .tface.joy')) && !!(await page.$('#toasts .tface.lead')), 'joy / face-plant / crowned reactions');
   await page.evaluate(() => { document.getElementById('toasts').remove(); renderAll(); });
-  await page.click('[data-tab=board]'); await page.waitForTimeout(200);
-  const fight = await page.$eval('#tab-board .h2hcard', el => el.className);
+  await page.evaluate(() => openPlayer('dave')); await page.waitForTimeout(200);
+  const fight = await page.$eval('#pc-card .h2hcard', el => el.className);
   assert(/fight-(a|b|draw)/.test(fight), 'head-to-head card is a boxing match (' + fight + ')');
-  assert((await page.$$('#tab-board .h2hcard .glove')).length === 2, 'both fighters have gloves');
+  assert((await page.$$('#pc-card .h2hcard .glove')).length === 2, 'both fighters have gloves');
+  await page.evaluate(() => closePlayer());
   await page.evaluate(() => {
     LMS = { enabled:true, buyIn:5, history:[], round:{ id:'rT', no:1, startGw:1, entrants:['tom','dave','sam'], paid:{} } };
     LMS_PICKS = { rT_gw1_tom:{ round:'rT', gw:1, pid:'tom', team:1 }, rT_gw1_dave:{ round:'rT', gw:1, pid:'dave', team:5 }, rT_gw1_sam:{ round:'rT', gw:1, pid:'sam', team:4 },

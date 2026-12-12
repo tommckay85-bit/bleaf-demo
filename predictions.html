@@ -721,6 +721,29 @@ code{background:var(--bg2);border:1px solid var(--line);border-radius:4px;paddin
 .ktot{display:flex;flex-wrap:wrap;gap:6px 16px;margin:8px 0 12px;font-size:13px;color:var(--ink-dim)}
 .ktot b{color:var(--ink)}
 .kitty-tbl td .btn{padding:4px 8px;font-size:12px}
+.pcard{max-width:440px;width:100%;text-align:left;max-height:90vh;overflow:auto;padding:20px 18px}
+.pc-top{text-align:center;margin-bottom:12px}
+.pc-top .ava-pc{height:120px;max-width:150px;object-fit:contain;filter:drop-shadow(0 6px 14px rgba(0,0,0,.6))}
+.pc-top .pc-blank{font-size:76px;line-height:120px}
+.pc-name{font:900 26px/1.1 "Inter",sans-serif;margin-top:6px}
+.pc-sub{color:var(--ink-dim);font-size:13px;margin-top:3px}
+.pc-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}
+.pc-stat{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:8px 6px;text-align:center}
+.pc-stat b{display:block;font:800 20px "Inter",sans-serif}
+.pc-stat span{font-size:10.5px;color:var(--ink-dim);text-transform:uppercase;letter-spacing:.06em}
+.pc-sec{margin-top:14px}
+.pc-sec h3{font:700 12px "Inter",sans-serif;letter-spacing:.1em;text-transform:uppercase;color:var(--steel);margin-bottom:6px}
+.pc-form{display:flex;gap:5px;flex-wrap:wrap}
+.pc-form span{border-radius:8px;padding:4px 8px;font:700 12px "Inter",sans-serif;background:var(--panel2);border:1px solid var(--line);color:var(--ink-dim)}
+.pc-form .f1{background:#2e2410;border-color:var(--gold);color:var(--gold)}
+.pc-form .fl{background:#331a17;border-color:var(--red);color:#ff8a9c}
+.pc-troph{font-size:13px;line-height:1.7}
+.pc-badge{display:flex;gap:8px;align-items:flex-start;font-size:13px;padding:3px 0}
+.pc-badge .bdg{font-size:18px}
+.pc-btns{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:16px}
+#tab-board tr.tap{cursor:pointer}
+#tab-board tr.tap:active td{background:rgba(255,255,255,.04)}
+.who-left #who-name{cursor:pointer}
 </style>
 </head>
 <body>
@@ -780,8 +803,8 @@ code{background:var(--bg2);border:1px solid var(--line);border-radius:4px;paddin
 <div id="view-app" class="hidden">
   <div class="topbar">
     <div class="brandrow"><span class="logo-slot"></span><h1>LEFUCK<small>Premier League · Weekly scores</small></h1></div>
-    <div class="whoami who-left"><b id="who-name"></b><span id="who-role"></span><button id="kitty-pill" class="kpill hidden" onclick="openKitty()"></button></div>
-    <div class="signout-right"><button class="btn btn-sm" onclick="hardRefresh(this)" title="Refresh the app">↻</button> <button class="btn btn-sm" onclick="AUTH.signOut()">Sign out</button></div>
+    <div class="whoami who-left"><b id="who-name" onclick="openPlayer(MYPID)" title="Your card"></b><span id="who-role"></span><button id="kitty-pill" class="kpill hidden" onclick="openKitty()"></button></div>
+    <div class="signout-right"><button class="btn btn-sm" onclick="hardRefresh(this)" title="Refresh the app">↻</button></div>
   </div>
   <div class="tabs" id="tabs">
     <button data-tab="predict" class="on" onclick="setTab('predict')">Gameweek</button>
@@ -2980,21 +3003,20 @@ function nemesisOf(pid){
   }
   return { nemesis: nem, bunny: bun };
 }
-function h2hHtml(){
-  const rivals = rivalsOf(MYPID);
-  if (!rivals.length) return "";
-  const { nemesis, bunny } = nemesisOf(MYPID);
-  const nameOf = pid => PLAYERS[pid]?.name || finalisedWeeks().flatMap(g => g.table).find(r => r.pid === pid)?.name || pid;
-  const el = $("tab-board");
-  let opp = el?.dataset.h2h;
-  if (!rivals.includes(opp)) opp = nemesis?.pid || rivals.sort((a,b) => nameOf(a).localeCompare(nameOf(b)))[0];
+const nameOfAny = pid => PLAYERS[pid]?.name || finalisedWeeks().flatMap(g => g.table).find(r => r.pid === pid)?.name || pid;
+function nemesisLines(pid){
+  const { nemesis, bunny } = nemesisOf(pid);
+  const fn = p => esc(nameOfAny(p).split(" ")[0]), you = pid === MYPID;
+  let html = "";
+  if (nemesis) html += `<div class="nemline">😈 <b>${you ? "Your" : "Their"} nemesis: ${fn(nemesis.pid)}</b> — finished above ${you ? "you" : "them"} in ${nemesis.h.bAbove} of ${nemesis.h.weeks} week${nemesis.h.weeks>1?"s":""}.</div>`;
+  if (bunny) html += `<div class="nemline">🐰 <b>${you ? "Your" : "Their"} bunny: ${fn(bunny.pid)}</b> — ${you ? "you've" : "they've"} finished above them in ${bunny.h.aAbove} of ${bunny.h.weeks}.</div>`;
+  return html;
+}
+// You v them: the boxing match, then the numbers
+function h2hFightHtml(opp){
   const h = headToHead(MYPID, opp);
-  const fn = pid => esc(nameOf(pid).split(" ")[0]);
-  let html = `<div class="panel"><div class="panelhead"><h2>⚔️ Head to head</h2>
-    <select onchange="$('tab-board').dataset.h2h=this.value;renderBoard()">${rivals.slice().sort((a,b) => nameOf(a).localeCompare(nameOf(b)))
-      .map(p => `<option value="${esc(p)}" ${p===opp?"selected":""}>vs ${esc(nameOf(p))}${p===nemesis?.pid?" 😈":""}</option>`).join("")}</select></div>`;
-  if (nemesis) html += `<div class="nemline">😈 <b>Your nemesis: ${fn(nemesis.pid)}</b> — finished above you in ${nemesis.h.bAbove} of ${nemesis.h.weeks} week${nemesis.h.weeks>1?"s":""}.</div>`;
-  if (bunny) html += `<div class="nemline">🐰 <b>Your bunny: ${fn(bunny.pid)}</b> — you've finished above them in ${bunny.h.aAbove} of ${bunny.h.weeks}.</div>`;
+  const fn = pid => esc(nameOfAny(pid).split(" ")[0]);
+  let html = "";
   const row = (label, a, b, money) => {
     const fa = money ? fmtMoney(a) : a, fb = money ? fmtMoney(b) : b;
     return `<tr><td class="h2ha ${a>b?"h2hwin":""}">${fa}</td><td class="h2hl">${label}</td><td class="h2hb ${b>a?"h2hwin":""}">${fb}</td></tr>`;
@@ -3013,9 +3035,56 @@ function h2hHtml(){
     <div class="h2hside">${fighter(opp, "fb", "😐")}<div class="h2hname">${fn(opp)}</div></div>
   </div>
   <table class="h2htbl">${row("weekly wins", h.aWins, h.bWins)}${row("points", h.aPts, h.bPts)}${row("exact scores", h.aExact, h.bExact)}${row("£ won", h.aWon, h.bWon, true)}</table>
-  <p class="faint" style="margin-top:6px">${h.weeks} finalised week${h.weeks===1?"":"s"} you've both played.</p></div>`;
+  <p class="faint" style="margin-top:6px">${h.weeks} finalised week${h.weeks===1?"":"s"} you've both played.</p>`;
   return html;
 }
+
+/* ---------- player cards: tap anyone on the leaderboard (or your own name) ---------- */
+function playerCardHtml(pid){
+  const p = PLAYERS[pid] || {};
+  const rows = seasonAgg(null), idx = rows.findIndex(r => r.pid === pid), me = rows[idx];
+  const weeks = finalisedWeeks().filter(g => g.table.some(r => r.pid === pid));
+  const form = weeks.slice(-6).map(g => {
+    const r = g.table.find(x => x.pid === pid), max = Math.max(...g.table.map(x => x.rank || 1));
+    return `<span class="${r.rank === 1 ? "f1" : r.rank === max && max > 1 ? "fl" : ""}" title="GW ${g.gw}: ${r.pts} pts">${r.rank === 1 ? "🏆" : r.rank === max && max > 1 ? "🥄" : ordinal(r.rank)}<small style="opacity:.6"> GW${g.gw}</small></span>`;
+  }).join("");
+  const won = weeks.filter(g => (g.winners?.length ? g.winners : g.table.filter(r => r.rank === 1)).some(w => w.pid === pid)).map(g => g.gw);
+  const spoons = weeks.filter(g => { const max = Math.max(...g.table.map(x => x.rank || 1)); return max > 1 && g.table.find(x => x.pid === pid).rank === max; }).map(g => g.gw);
+  const lmsWins = (LMS.history || []).filter(h => !h.rolled && !h.settled && (h.winners || []).some(w => w.pid === pid)).map(h => h.no);
+  const bd = seasonBadges()[pid] || [];
+  const you = pid === MYPID;
+  let html = `<div class="pc-top">${avatarImg(pid, "ava-pc") || `<div class="pc-blank">🙂</div>`}
+    <div class="pc-name">${esc(p.name || nameOfAny(pid))}</div>
+    <div class="pc-sub">${idx >= 0 ? `${ordinal(idx + 1)} of ${rows.length} this season` : "No finalised weeks yet"}${kittyOn() ? ` · kitty ${fmtSigned(kittyBal(pid))}` : ""}</div></div>
+    <div class="pc-stats">
+      <div class="pc-stat"><b style="color:var(--gold)">${me?.wins ?? 0}</b><span>wins</span></div>
+      <div class="pc-stat"><b>${me?.runs ?? 0}</b><span>runner-up</span></div>
+      <div class="pc-stat"><b>${me?.pts ?? 0}</b><span>points</span></div>
+      <div class="pc-stat"><b>${me?.exact ?? 0}</b><span>exact</span></div>
+      <div class="pc-stat"><b>${me?.correct ?? 0}</b><span>results</span></div>
+      <div class="pc-stat"><b>${me?.weeks ?? 0}</b><span>weeks</span></div>
+    </div>`;
+  if (form) html += `<div class="pc-sec"><h3>Form</h3><div class="pc-form">${form}</div></div>`;
+  if (won.length || spoons.length || lmsWins.length) html += `<div class="pc-sec"><h3>Trophy cabinet</h3><div class="pc-troph">
+      ${won.length ? `🏆 Won GW ${won.join(", ")}<br>` : ""}${lmsWins.length ? `👑 Last Man round ${lmsWins.join(", ")}<br>` : ""}${spoons.length ? `🥄 Wooden spoon GW ${spoons.join(", ")}` : ""}</div></div>`;
+  if (bd.length) html += `<div class="pc-sec"><h3>Badges</h3>${bd.map(b => { const B = BADGES[b.key];
+      return `<div class="pc-badge"><span class="bdg">${B.e}</span><div><b>${esc(B.t)}</b>${b.n > 1 || ["sniper","spoon","deluded","banker"].includes(b.key) ? ` (${b.key === "banker" ? fmtMoney(b.n) : b.n})` : ""} <span class="faint">${esc(B.d)}</span></div></div>`; }).join("")}</div>`;
+  const nl = nemesisLines(pid);
+  if (nl) html += `<div class="pc-sec">${nl}</div>`;
+  if (!you && headToHead(MYPID, pid).weeks) html += `<div class="pc-sec"><h3>⚔️ You v ${esc((p.name || "").split(" ")[0])}</h3>${h2hFightHtml(pid)}</div>`;
+  html += `<div class="pc-btns">${you && kittyOn() ? `<button class="btn btn-gold" onclick="closePlayer();openKitty()">💰 My kitty</button>` : ""}
+    ${you ? `<button class="btn" onclick="AUTH.signOut()">Sign out</button>` : ""}<button class="btn" onclick="closePlayer()">Close</button></div>`;
+  return html;
+}
+function openPlayer(pid){
+  if (!PLAYERS[pid] && !nameOfAny(pid)) return;
+  if (!$("pc-overlay")) document.body.insertAdjacentHTML("beforeend",
+    `<div id="pc-overlay" class="roast-overlay hidden" onclick="closePlayer()"><div class="roast-card pcard" id="pc-card" onclick="event.stopPropagation()"></div></div>`);
+  $("pc-card").innerHTML = playerCardHtml(pid);
+  $("pc-card").scrollTop = 0;
+  $("pc-overlay").classList.remove("hidden");
+}
+function closePlayer(){ $("pc-overlay")?.classList.add("hidden"); }
 
 /* ---------- WhatsApp result card ---------- */
 function resultCardData(gw){
@@ -4361,29 +4430,16 @@ function renderBoard(){
         <option value="">Whole season</option>
         ${months.map(m=>`<option value="${m}" ${m===sel?"selected":""}>${monthLabel(m)}</option>`).join("")}
       </select></h2>
-    <p class="faint" style="margin-bottom:10px">Ranked by weekly wins, then total points. Only finalised gameweeks count.</p>
+    <p class="faint" style="margin-bottom:10px">Ranked by weekly wins, then points. Tap anyone for their card — form, trophies, badges and how you stack up.</p>
     <div class="tbl-scroll"><table>
-    <tr><th class="rank">#</th><th>Player</th><th class="num">🏆 Wins</th><th class="num">🥈 Runner-up</th><th class="num">Total pts</th><th class="num">Exact scores</th><th class="num">Correct results</th><th class="num">Weeks</th></tr>`;
+    <tr><th class="rank">#</th><th>Player</th><th class="num">🏆</th><th class="num">Pts</th><th class="num">Exact</th></tr>`;
   rows.forEach((r,i)=>{
-    html += `<tr class="${r.pid===MYPID?"me":""} ${i===0?"pos1":i===1?"pos2":""}">
-      <td class="rank">${i+1}</td><td>${avatarImg(r.pid, "ava-sm")}${esc(r.name)}${badges[r.pid] ? ` <span class="bdgs">${badgeChips(badges[r.pid])}</span>` : ""}</td><td class="num"><b>${r.wins}</b></td><td class="num">${r.runs}</td>
-      <td class="num"><b>${r.pts}</b></td><td class="num">${r.exact}</td><td class="num">${r.correct}</td><td class="num">${r.weeks}</td></tr>`;
+    html += `<tr class="tap ${r.pid===MYPID?"me":""} ${i===0?"pos1":i===1?"pos2":""}" onclick="if(!event.target.closest('.ava'))openPlayer('${esc(r.pid)}')">
+      <td class="rank">${i+1}</td><td>${avatarImg(r.pid, "ava-sm")}${esc(r.name)}${badges[r.pid] ? ` <span class="bdgs">${badgeChips(badges[r.pid])}</span>` : ""}</td><td class="num"><b>${r.wins}</b></td>
+      <td class="num"><b>${r.pts}</b></td><td class="num">${r.exact}</td></tr>`;
   });
-  if (!rows.length) html += `<tr><td colspan="8" class="muted">Nothing here yet — the table fills up once the admin finalises a gameweek.</td></tr>`;
+  if (!rows.length) html += `<tr><td colspan="5" class="muted">Nothing here yet — the table fills up once the admin finalises a gameweek.</td></tr>`;
   html += `</table></div></div>`;
-
-  // badges: who holds what (tooltips don't exist on phones, so spell it out)
-  const held = Object.keys(BADGES).map(key => ({ key, who: Object.entries(badges).filter(([,l]) => l.some(b => b.key === key))
-    .map(([pid,l]) => ({ pid, n: l.find(b => b.key === key).n })) })).filter(b => b.who.length);
-  if (held.length){
-    const nm = pid => esc((PLAYERS[pid]?.name || finalisedWeeks().flatMap(g => g.table).find(r => r.pid === pid)?.name || "?").split(" ")[0]);
-    html += `<div class="panel"><h2>🏅 Badges</h2><div class="bdglegend">${held.map(b => {
-      const B = BADGES[b.key];
-      const who = b.who.map(w => nm(w.pid) + (b.key === "banker" ? ` (${fmtMoney(w.n)})` : w.n > 1 || ["sniper","spoon","deluded"].includes(b.key) ? ` (${w.n})` : "")).join(", ");
-      return `<div class="bdgrow"><span class="bdg big">${B.e}</span><div><b>${esc(B.t)}</b> <span class="faint">${esc(B.d)}</span><div>${who}</div></div></div>`;
-    }).join("")}</div></div>`;
-  }
-  html += h2hHtml();
 
   // money: the kitty if it's on, else running balances since the last settle-up
   if (kittyOn()){
@@ -4432,18 +4488,6 @@ function renderBoard(){
     html += `</div>`;
   }
 
-  const done = Object.entries(GAMEWEEKS).filter(([,g])=>g.finalized).map(([id,g])=>({gw:+id.replace("gw",""),...g})).sort((a,b)=>b.gw-a.gw);
-  if (done.length){
-    html += `<div class="panel"><h2>Roll of honour</h2><div class="tbl-scroll"><table>
-      <tr><th>Gameweek</th><th>Month</th><th>🏆 Winner</th><th>🥈 Runner-up</th><th class="num">Winning pts</th></tr>`;
-    for (const g of done){
-      html += `<tr><td>GW ${g.gw}</td><td>${g.monthKey?monthLabel(g.monthKey):""}</td>
-        <td>${esc((g.winners||[]).map(x=>x.name).join(" & "))}</td>
-        <td>${esc((g.runnersUp||[]).map(x=>x.name).join(" & "))}</td>
-        <td class="num">${g.winners?.[0]?.pts ?? ""}</td></tr>`;
-    }
-    html += `</table></div></div>`;
-  }
   el.innerHTML = html;
 }
 
