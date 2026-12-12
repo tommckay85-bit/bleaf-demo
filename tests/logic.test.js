@@ -351,6 +351,17 @@ assert.deepStrictEqual(sgL.lms.map(r => r.pid), ['sam'], 'sam still needs a Last
 const nagL = run('nagText(3, stragglers(3))');
 assert.ok(nagL.includes('Last Man pick needed: Sam'), 'nag text lists Last Man picks: ' + nagL);
 assert.ok(run('nagBannerHtml(3)').includes('Last Man pick'), 'banner has a Last Man section');
+// kitty on: anyone who can't cover this week's stake gets a top-up line
+run(`LMS = { enabled:false, buyIn:5, round:null, history:[] }; LMS_PICKS = {};
+CONFIG.stake = 5;
+KITTY = { enabled:true, startGw:3, topup:20, payLink:'', bank:{}, entries:[
+  { id:'k1', pid:'tom', amt:20, kind:'topup', at:1 }, { id:'k2', pid:'dave', amt:-3, kind:'adjust', at:2 } ] };`);
+const sgK = runJ('stragglers(3)');
+assert.deepStrictEqual(sgK.topup.map(r => r.pid), ['dave','gaz','sam'], 'top-up needed: everyone without £5 in (tom has £20)');
+assert.ok(run('nagText(3, stragglers(3))').includes('Top up the kitty: Dave, Gaz, Sam.'), 'nag text has the top-up line');
+assert.ok(run('nagBannerHtml(3)').includes('Top up the kitty'), 'banner has a top-up section');
+run(`KITTY = { enabled:false, startGw:null, topup:20, payLink:'', bank:{}, entries:[] }`);
+assert.deepStrictEqual(runJ('stragglers(3)').topup, [], 'no top-up line with the kitty off');
 run(`LMS = { enabled:false, buyIn:5, round:null, history:[] }; LMS_PICKS = {}`);
 assert.strictEqual(run('stragglers(3, Date.now() - 20 * 3600e3)'), null, 'no nag more than 24h out');
 run(`GAMEWEEKS.gw3 = { out:['gaz','sam','dave'] }`);
@@ -527,6 +538,45 @@ assert.strictEqual(run('lmsState()'), null);
 assert.strictEqual(run('lmsNudgeHtml()'), '', 'no nudge when switched off');
 assert.strictEqual(run('lmsCardData(1)'), null, 'no Last Man scene in the video when switched off');
 console.log('LAST-MAN-STANDING TESTS PASSED');
+
+// --- the kitty ---
+run(`PLAYERS = { tom:{ name:'Tom', active:true }, sam:{ name:'Sam', active:true }, gaz:{ name:'Gaz', active:true } }; CONFIG.stake = 5;
+GAMEWEEKS = {
+  gw1: { finalized:true, stakeUsed:5, pot:15, payouts:{ tom:15 }, table:[{pid:'tom'},{pid:'sam'},{pid:'gaz'}] },
+  gw2: { finalized:true, stakeUsed:5, pot:10, payouts:{ sam:10 }, table:[{pid:'tom'},{pid:'sam'}] },
+  gw3: { finalized:true, stakeUsed:5, pot:15, payouts:{ gaz:15 }, table:[{pid:'tom'},{pid:'sam'},{pid:'gaz'}] },
+  gw4: { out:['gaz'] } };
+LMS = { enabled:false, buyIn:5, round:null, history:[] }; LMS_PICKS = {};
+KITTY = { enabled:true, startGw:2, topup:20, payLink:'', bank:{}, entries:[
+  { id:'a', pid:'tom', amt:20, kind:'topup', at:1 }, { id:'b', pid:'sam', amt:10, kind:'adjust', at:2 }, { id:'c', pid:'tom', amt:-5, kind:'payout', at:3 } ] };`);
+let kb = runJ('kittyBalances()');
+assert.strictEqual(kb.tom, 5, 'tom: £20 in, GW2 & GW3 stakes, £5 cashed out (GW1 is before the kitty)');
+assert.strictEqual(kb.sam, 10, 'sam: £10 opening, two stakes, won GW2 (£10)');
+assert.strictEqual(kb.gaz, 10, 'gaz: sat out GW2 (no stake), staked and won GW3');
+const tomEv = runJ(`kittyEvents().tom.map(e => e.amt)`);
+assert.deepStrictEqual(tomEv.slice().sort((a,b) => a-b), [-5,-5,-5,20], 'tom history: top-up, two stakes, cash-out');
+// Last Man: buy-ins come off, a won round's pot goes to the winner; rolled rounds pay nobody
+run(`LMS.history = [
+  { no:1, startGw:2, endGw:3, buyIn:5, pids:['tom','sam','gaz'], pot:15, rolled:false, settled:false, winners:[{pid:'sam'}] },
+  { no:0, startGw:1, endGw:1, buyIn:5, pids:['tom','sam'], pot:10, rolled:false, settled:false, winners:[{pid:'tom'}] },
+  { no:2, startGw:3, endGw:3, buyIn:5, pids:['tom','gaz'], pot:10, rolled:true, settled:false, winners:[] } ]`);
+kb = runJ('kittyBalances()');
+assert.deepStrictEqual([kb.tom, kb.sam, kb.gaz], [-5, 20, 0], 'LMS: round 1 buy-ins + sam wins £15; pre-kitty round ignored; rolled round charges but pays nobody');
+// in the red: IOU stamp on their head
+run(`AVATARS = { tom:'data:image/png;base64,AAAA', sam:'data:image/png;base64,AAAA' }; KITTY_BAL = kittyBalances();`);
+assert.ok(run(`avatarImg('tom','ava-sm')`).includes('class="iou"'), 'tom (−£5) gets the IOU stamp');
+assert.ok(!run(`avatarImg('sam','ava-sm')`).includes('iou'), 'sam (in credit) does not');
+assert.ok(run(`avatarImg('tom','ava-th')`).includes('iouwrap blk'), 'block-level heads keep their layout');
+assert.strictEqual(runJ('kittyHeld()').bal, 15, 'held = sum of balances');
+assert.strictEqual(run('kittyStatus(-5).cls'), 'red');
+assert.strictEqual(run('kittyStatus(3).cls'), 'low', 'under one stake = running low');
+assert.ok(run('kittyStatus(20).sub').includes('4 weeks'), '£20 covers 4 weeks');
+assert.strictEqual(run(`payRef('sam')`), 'LEFUCK SAM', 'bank reference');
+run(`KITTY.enabled = false; KITTY_BAL = null`);
+assert.deepStrictEqual(runJ('kittyBalances()'), {}, 'kitty off: no balances');
+assert.ok(!run(`avatarImg('tom','ava-sm')`).includes('iou'), 'kitty off: no stamps');
+run(`AVATARS = {}; LMS = { enabled:false, buyIn:5, round:null, history:[] }; GAMEWEEKS = {}`);
+console.log('KITTY TESTS PASSED');
 
 // --- race chart: when does each player get knocked out (explosion timing) ---
 // GW3: 301 LIV v ARS, 302 NEW v CHE, 303 MCI v MUN, 304 EVE v TOT, 305 WHU v AVL

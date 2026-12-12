@@ -161,6 +161,14 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // Kitty "I've paid" notes — anyone logged in can read; you can only write your own.
+    match /kittyClaims/{pid} {
+      allow read: if signedIn();
+      allow create, update, delete: if isAdmin() || (
+        signedIn() && get(/databases/$(database)/documents/players/$(pid)).data.uid == request.auth.uid
+      );
+    }
+
     // Predictions — anyone logged in can read; you can only write your own.
     match /predictions/{docId} {
       allow read: if signedIn();
@@ -202,7 +210,25 @@ Hit **📋 Copy** next to a player for a ready-made WhatsApp invite (link + code
 3. **After the weekend** — results arrive automatically from the feed (within a few hours
    of full time). Check the table in **This Week**, then Admin → **Finalise GW** to declare
    the winner & runner-up. Only finalised weeks count in the Leaderboard.
-4. Sort the money out over WhatsApp as usual — the app deliberately doesn't touch money.
+4. **Money** — with the kitty on (below) there's nothing to do each week. Without it, sort
+   the money out over WhatsApp as usual.
+
+### The kitty (Admin → 💰 Kitty)
+
+Everyone pays in up front (e.g. £20 = 4 weeks). The app keeps a balance per player:
+
+- **Comes off:** the stake for every finalised week they played (from the "Counts from GW"
+  week on), and the Last Man buy-in for every round they're ticked into.
+- **Goes on:** weekly winnings and Last Man winnings — they stay in the kitty.
+- **You record:** top-ups (**+£20**, or confirm a player's "✅ I've paid"), cash-outs
+  (**Paid out**) and corrections (**Set…** — use it once at the start to enter what everyone
+  has left).
+- Players see their balance at the top of the app and tap it to pay (your Starling Settle Up
+  link and/or bank details with a ready-made reference). Anyone who can't cover next week is
+  on the nag; anyone below £0 keeps playing but gets an **IOU** stamp on their head.
+- "You should be holding" = everyone's balances + any Last Man pot still in play — check it
+  against your account.
+- Needs the `kittyClaims` rules block above for the "I've paid" button.
 
 **Postponed match or feed hiccup?** Admin → Results manual entry — a hand-entered score
 always beats the feed, and you can finalise a week even with a game outstanding (or wait).

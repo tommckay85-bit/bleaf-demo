@@ -690,6 +690,35 @@ code{background:var(--bg2);border:1px solid var(--line);border-radius:4px;paddin
 .pline .pspace{flex:1}
 .pname{font-size:15px}
 @media(max-width:640px){.pgrid{grid-template-columns:1fr}.pline .btn{padding:5px 9px;font-size:12px}}
+.kpill{display:block;margin-top:5px;background:#12291c;border:1px solid var(--green);color:#8fd8ac;font:700 12px "Inter",sans-serif;border-radius:12px;padding:3px 9px;cursor:pointer;white-space:nowrap}
+.kpill.low{background:#2e2410;border-color:var(--gold);color:var(--gold)}
+.kpill.red{background:#331a17;border-color:var(--red);color:#ff8a9c;animation:kpulse 1.6s ease-in-out infinite}
+@keyframes kpulse{50%{box-shadow:0 0 0 4px rgba(255,90,110,.18)}}
+@media(max-width:760px){.kpill{font-size:10.5px;padding:2px 7px;margin-top:3px}}
+.iouwrap{position:relative;display:inline-block;vertical-align:middle}
+.iouwrap.blk{display:block;width:fit-content;margin:0 auto 2px}
+.iouwrap.blk .ava{margin:0}
+.iou{position:absolute;left:50%;bottom:-1px;transform:translateX(-50%) rotate(-14deg);font:900 8px/1 "Inter",sans-serif;letter-spacing:.06em;color:#ff3355;border:1.5px solid #ff3355;border-radius:3px;padding:1px 2px;background:rgba(10,0,4,.7);pointer-events:none}
+.iouwrap:has(.ava-sm) .iou{left:calc(50% - 3.5px)}
+.kcard{max-width:420px;width:100%;text-align:left;max-height:88vh;overflow:auto}
+.kbal{font:900 46px/1 "Inter",sans-serif;text-align:center;margin:6px 0 4px}
+.kbal.neg{color:#ff8a9c}.kbal.pos{color:var(--green)}
+.ksub{text-align:center;color:var(--ink-dim);margin-bottom:14px}
+.kbank{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:10px 0;font-size:13px}
+.kbank .kr{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:3px 0}
+.kbank .kr b{font-variant-numeric:tabular-nums}
+.khist{margin-top:12px;font-size:12.5px}
+.khist .kh{display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px solid var(--line)}
+.khist .kh span:last-child{font-variant-numeric:tabular-nums;white-space:nowrap}
+.kplus{color:var(--green)}.kminus{color:#ff8a9c}
+.kclaim{background:#2e2410;border:1px solid var(--gold);border-radius:10px;padding:8px 10px;margin:8px 0;color:var(--gold);font-size:13px;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.kclaim .kcb{margin-left:auto;display:flex;gap:6px}
+.kset{margin:6px 0 10px}.kset summary{cursor:pointer;color:var(--ink-dim);font-size:13px;padding:4px 0}
+.kbtns{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:8px 0}
+.kbtns a.btn{text-decoration:none}
+.ktot{display:flex;flex-wrap:wrap;gap:6px 16px;margin:8px 0 12px;font-size:13px;color:var(--ink-dim)}
+.ktot b{color:var(--ink)}
+.kitty-tbl td .btn{padding:4px 8px;font-size:12px}
 </style>
 </head>
 <body>
@@ -749,7 +778,7 @@ code{background:var(--bg2);border:1px solid var(--line);border-radius:4px;paddin
 <div id="view-app" class="hidden">
   <div class="topbar">
     <div class="brandrow"><span class="logo-slot"></span><h1>LEFUCK<small>Premier League · Weekly scores</small></h1></div>
-    <div class="whoami who-left"><b id="who-name"></b><span id="who-role"></span></div>
+    <div class="whoami who-left"><b id="who-name"></b><span id="who-role"></span><button id="kitty-pill" class="kpill hidden" onclick="openKitty()"></button></div>
     <div class="signout-right"><button class="btn btn-sm" onclick="hardRefresh(this)" title="Refresh the app">↻</button> <button class="btn btn-sm" onclick="AUTH.signOut()">Sign out</button></div>
   </div>
   <div class="tabs" id="tabs">
@@ -908,6 +937,12 @@ let CONFIG = { ...DEFAULT_POINTS, stake: DEFAULT_STAKE }; // {result, exact, sta
 let MSGS = { winner:[], loser:[], stillin:[], out:[], perPlayer:{} }; // admin's bespoke banter
 let AVATARS = {};                             // pid -> cropped head (data URL), admin-uploaded
 let SETTLEMENTS = [];                         // past pay-outs (money resets)
+// The kitty: everyone tops up in advance; stakes and Last Man buy-ins come off,
+// winnings go on. Only top-ups, pay-outs and adjustments are stored — the rest
+// is worked out from the finalised weeks and Last Man rounds.
+let KITTY = { enabled: false, startGw: null, topup: 20, payLink: "", bank: {}, entries: [] };
+let KITTY_CLAIMS = {};   // pid -> { pid, amt, at } "I've paid" waiting for the admin
+let KITTY_BAL = null;    // pid -> balance, refreshed on every render
 let PLAYERS = {};                             // pid -> player doc
 let CODES = {};                               // pid -> code (admins only)
 let GAMEWEEKS = {};                           // "gw5" -> gameweek doc
@@ -1052,6 +1087,16 @@ function startSubscriptions(){
     snap.forEach(d => { const img = d.data().img; if (typeof img === "string" && img.startsWith("data:image/")) AVATARS[d.id] = img; });
     if (ME) renderAll();
   }, err => console.warn("avatars not readable (add the avatars rules block)", err));
+  DB.collection("config").doc("kitty").onSnapshot(d => {
+    const x = d.exists ? d.data() : {};
+    KITTY = { enabled: !!x.enabled, startGw: x.startGw ?? null, topup: +x.topup || 20, payLink: x.payLink || "",
+              bank: x.bank || {}, entries: Array.isArray(x.entries) ? x.entries : [] };
+    if (ME) renderAll();
+  });
+  DB.collection("kittyClaims").onSnapshot(snap => {
+    KITTY_CLAIMS = {}; snap.forEach(d => KITTY_CLAIMS[d.id] = d.data());
+    if (ME) renderAll();
+  }, err => console.warn("kittyClaims not readable (add the kittyClaims rules block)", err));
   DB.collection("settlements").onSnapshot(snap => {
     SETTLEMENTS = []; snap.forEach(d => SETTLEMENTS.push({ id: d.id, ...d.data() }));
     if (ME) renderAll();
@@ -1718,6 +1763,210 @@ function moneyAgg(){
   return rows;
 }
 
+/* ---------- the kitty ---------- */
+const fmtSigned = n => (round2(n) < 0 ? "−" : "") + fmtMoney(Math.abs(n));
+function kittyOn(){ return !!KITTY.enabled && KITTY.startGw !== null && KITTY.startGw !== undefined; }
+const KITTY_KIND = { topup: "💸 Top-up", payout: "🏦 Cashed out", adjust: "✏️ Adjustment", start: "Opening balance" };
+// Every money movement for every player since the kitty started, worked out
+// from the stored top-ups/pay-outs plus finalised weeks and Last Man rounds.
+function kittyEvents(){
+  const ev = {};
+  if (!kittyOn()) return ev;
+  const add = (pid, e) => { if (e.amt) (ev[pid] = ev[pid] || []).push({ ...e, amt: round2(e.amt) }); };
+  const s = +KITTY.startGw;
+  const tOf = gw => { const d = gwDeadline(gw); return d ? d.getTime() : gw * 864e5; };
+  for (const e of KITTY.entries || [])
+    add(e.pid, { amt: +e.amt || 0, label: e.note || KITTY_KIND[e.kind] || "Adjustment", kind: e.kind, t: +e.at || 0, id: e.id });
+  for (const [id, g] of Object.entries(GAMEWEEKS)){
+    const gw = +id.replace("gw", "");
+    if (!g.finalized || gw < s || !Array.isArray(g.table)) continue;
+    for (const r of g.table){
+      add(r.pid, { amt: -(+g.stakeUsed || 0), label: `GW ${gw}`, kind: "stake", t: tOf(gw) + 1 });
+      add(r.pid, { amt: +(g.payouts?.[r.pid] || 0), label: `🏆 Won GW ${gw}`, kind: "win", t: tOf(gw) + 2 });
+    }
+  }
+  // Last Man: the buy-in comes off when you're in a round that started after
+  // the kitty did; the pot goes on when you win one (rolled or settled-outside
+  // rounds pay nobody in here).
+  const rounds = (LMS.history || []).map(h => ({ no: h.no, startGw: h.startGw, endGw: h.endGw, buyIn: +(h.buyIn ?? LMS.buyIn) || 0,
+    pids: h.pids || [], winners: h.rolled || h.settled ? [] : (h.winners || []).map(w => w.pid), pot: +h.pot || 0 }));
+  if (LMS.round){
+    const st = lmsState();
+    rounds.push({ no: LMS.round.no || 1, startGw: LMS.round.startGw, endGw: st?.endGw ?? null, buyIn: +LMS.buyIn || 0,
+      pids: lmsEntrants(), winners: st && !st.wipeout ? (st.winners || []) : [], pot: st?.pot || 0 });
+  }
+  for (const r of rounds){
+    if (r.startGw >= s) r.pids.forEach(pid => add(pid, { amt: -r.buyIn, label: `🪓 Last Man round ${r.no} buy-in`, kind: "lms", t: tOf(r.startGw) }));
+    if (r.winners.length && r.endGw !== null && r.endGw !== undefined && r.endGw >= s){
+      const share = round2(r.pot / r.winners.length);
+      r.winners.forEach(pid => add(pid, { amt: share, label: `👑 Won Last Man round ${r.no}`, kind: "lmswin", t: tOf(r.endGw) + 3 }));
+    }
+  }
+  for (const k in ev) ev[k].sort((a, b) => a.t - b.t);
+  return ev;
+}
+function kittyBalances(){
+  const out = {};
+  if (!kittyOn()) return out;
+  const ev = kittyEvents();
+  for (const pid of Object.keys(PLAYERS)) out[pid] = 0;
+  for (const [pid, es] of Object.entries(ev)) out[pid] = round2(es.reduce((a, e) => a + e.amt, 0));
+  return out;
+}
+function kittyBal(pid){ return (KITTY_BAL || kittyBalances())[pid] ?? 0; }
+// What the admin should be holding: everyone's balance plus any Last Man pot
+// still being played for (its buy-ins have left the balances).
+function kittyHeld(){
+  const b = KITTY_BAL || kittyBalances();
+  const bal = round2(Object.entries(b).filter(([pid]) => PLAYERS[pid]).reduce((a, [, v]) => a + v, 0));
+  const st = LMS.round ? lmsState() : null;
+  const lmsLive = LMS.round && LMS.round.startGw >= +KITTY.startGw && !(st && st.winners && !st.wipeout) ? lmsPot() : 0;
+  return { bal, lms: round2(lmsLive), total: round2(bal + lmsLive) };
+}
+function kittyStatus(bal){
+  const stake = CONFIG.stake || 0;
+  if (bal < 0) return { cls: "red", txt: `You owe ${fmtMoney(-bal)}`, sub: "🧾 IOU stamped on your head until you top up. You're still playing." };
+  if (stake && bal < stake) return { cls: "low", txt: fmtMoney(bal), sub: "🪫 Not enough for next week — top up and you're sorted." };
+  const wk = stake ? Math.floor(bal / stake) : 0;
+  return { cls: "", txt: fmtMoney(bal), sub: stake ? `Covers your next ${wk} week${wk === 1 ? "" : "s"}.` : "" };
+}
+function renderKittyPill(){
+  const el = $("kitty-pill");
+  if (!el) return;
+  if (!kittyOn() || !ME){ el.classList.add("hidden"); return; }
+  const bal = kittyBal(MYPID), st = kittyStatus(bal);
+  el.className = "kpill " + st.cls;
+  el.textContent = bal < 0 ? `🧾 owe ${fmtMoney(-bal)}` : `💰 ${fmtMoney(bal)}${KITTY_CLAIMS[MYPID] ? " ⏳" : ""}`;
+}
+function payRef(pid){ return ("LEFUCK " + (PLAYERS[pid]?.name || pid).split(" ")[0]).toUpperCase().slice(0, 18); }
+function openKitty(){
+  if (!kittyOn()) return;
+  if (!$("kitty-overlay")) document.body.insertAdjacentHTML("beforeend",
+    `<div id="kitty-overlay" class="roast-overlay hidden" onclick="this.classList.add('hidden')"><div class="roast-card kcard" onclick="event.stopPropagation()" id="kitty-card"></div></div>`);
+  renderKittyCard();
+  $("kitty-overlay").classList.remove("hidden");
+}
+function renderKittyCard(){
+  const card = $("kitty-card");
+  if (!card) return;
+  const bal = kittyBal(MYPID), st = kittyStatus(bal), claim = KITTY_CLAIMS[MYPID];
+  const B = KITTY.bank || {}, hasBank = B.sort && B.acc;
+  const ev = (kittyEvents()[MYPID] || []).slice().reverse().slice(0, 12);
+  const copyBtn = v => `<button class="btn btn-sm" onclick="copyText('${esc(String(v))}').then(ok => this.textContent = ok ? '✓' : '✗')">Copy</button>`;
+  card.innerHTML = `<h2 style="text-align:center">💰 Your kitty</h2>
+    <div class="kbal ${bal < 0 ? "neg" : bal > 0 ? "pos" : ""}">${bal < 0 ? "−" + fmtMoney(-bal) : fmtMoney(bal)}</div>
+    <div class="ksub">${st.sub}</div>
+    ${claim ? `<div class="kclaim">⏳ You've said you paid <b>${fmtMoney(claim.amt)}</b> — waiting for the admin to confirm it landed.</div>` : ""}
+    <div class="kbtns">${KITTY.payLink ? `<a class="btn btn-gold" href="${esc(KITTY.payLink)}" target="_blank" rel="noopener">💸 Top up ${fmtMoney(KITTY.topup)}</a>` : ""}</div>
+    ${hasBank ? `<div class="kbank"><div class="faint" style="margin-bottom:4px">${KITTY.payLink ? "…or pay by bank transfer" : "Pay by bank transfer"}</div>
+      ${B.name ? `<div class="kr"><span>Name</span><b>${esc(B.name)}</b></div>` : ""}
+      <div class="kr"><span>Sort code</span><b>${esc(B.sort)}</b>${copyBtn(B.sort)}</div>
+      <div class="kr"><span>Account</span><b>${esc(B.acc)}</b>${copyBtn(B.acc)}</div>
+      <div class="kr"><span>Reference</span><b>${esc(payRef(MYPID))}</b>${copyBtn(payRef(MYPID))}</div></div>` : ""}
+    ${!KITTY.payLink && !hasBank ? `<p class="faint" style="text-align:center">Ask the admin how to pay in.</p>` : ""}
+    <div class="kbtns"><label class="faint" style="display:flex;align-items:center;gap:6px">£ <input type="number" id="kitty-amt" value="${KITTY.topup}" min="1" step="1" style="width:70px"></label>
+      <button class="btn" onclick="kittyClaim()">✅ I've paid</button></div>
+    <p id="kitty-msg" class="faint" style="text-align:center"></p>
+    ${ev.length ? `<div class="khist">${ev.map(e => `<div class="kh"><span>${esc(e.label)}</span><span class="${e.amt > 0 ? "kplus" : "kminus"}">${e.amt > 0 ? "+" : "−"}${fmtMoney(Math.abs(e.amt))}</span></div>`).join("")}</div>` : `<p class="faint" style="text-align:center">Nothing in or out yet.</p>`}
+    <div class="kbtns" style="margin-top:14px"><button class="btn" onclick="$('kitty-overlay').classList.add('hidden')">Close</button></div>`;
+}
+async function kittyClaim(){
+  const amt = round2(+$("kitty-amt").value || 0);
+  const msg = t => { const m = $("kitty-msg"); if (m) m.textContent = t; };
+  if (amt < 1) return msg("How much did you pay?");
+  try {
+    await DB.collection("kittyClaims").doc(MYPID).set({ pid: MYPID, name: ME.name, amt, at: Date.now() });
+    KITTY_CLAIMS[MYPID] = { pid: MYPID, amt, at: Date.now() };
+    renderKittyCard(); renderKittyPill();
+  } catch(e){
+    msg(e.code === "permission-denied" ? "Couldn't send it — the database isn't set up for this yet. Tell the admin you've paid." : "Couldn't send it: " + e.message);
+  }
+}
+// ---- admin side ----
+async function saveKitty(patch){
+  try { await DB.collection("config").doc("kitty").set(patch, { merge: true }); adminMsg("Kitty saved ✓"); }
+  catch(e){ adminMsg("Couldn't save: " + esc(e.message), "err"); }
+}
+function kittyAdd(pid, amt, kind, note){
+  amt = round2(amt);
+  if (!amt) return;
+  const e = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), pid, amt, kind, note: note || "", at: Date.now() };
+  return saveKitty({ entries: [...(KITTY.entries || []), e] });
+}
+function kittyTopup(pid){ return kittyAdd(pid, KITTY.topup, "topup", ""); }
+function kittySet(pid){
+  const cur = kittyBal(pid);
+  const v = prompt(`Set ${PLAYERS[pid]?.name}'s balance to (£) — e.g. what's left of their last £${KITTY.topup}:`, cur);
+  if (v === null || v.trim() === "" || isNaN(+v)) return;
+  return kittyAdd(pid, +v - cur, "adjust", `✏️ Balance set to ${fmtSigned(+v)}`);
+}
+function kittyPayout(pid){
+  const cur = kittyBal(pid);
+  const v = prompt(`How much did you send ${PLAYERS[pid]?.name}?`, Math.max(0, cur));
+  if (v === null || !(+v > 0)) return;
+  return kittyAdd(pid, -(+v), "payout", "");
+}
+async function kittyConfirm(pid, ok){
+  const c = KITTY_CLAIMS[pid];
+  if (!c) return;
+  if (ok) await kittyAdd(pid, c.amt, "topup", "");
+  try { await DB.collection("kittyClaims").doc(pid).delete(); } catch(e){}
+  delete KITTY_CLAIMS[pid];
+  renderAll();
+}
+function kittyUndo(id){
+  const e = (KITTY.entries || []).find(x => x.id === id);
+  if (!e || !confirm(`Remove "${e.note || KITTY_KIND[e.kind] || "entry"}" (${fmtSigned(e.amt)}) for ${PLAYERS[e.pid]?.name || e.pid}?`)) return;
+  return saveKitty({ entries: (KITTY.entries || []).filter(x => x.id !== id) });
+}
+function kittySaveSettings(){
+  const v = id => ($(id)?.value || "").trim();
+  return saveKitty({ enabled: $("k-on").checked, startGw: +v("k-start") || null, topup: Math.max(1, +v("k-topup") || 20),
+    payLink: v("k-link"), bank: { name: v("k-bname"), sort: v("k-sort"), acc: v("k-acc") } });
+}
+function kittyAdminHtml(roster){
+  const gws = allGws();
+  const defStart = KITTY.startGw ?? (gws.find(g => !gwLocked(g)) ?? gws[gws.length - 1] ?? null);
+  const B = KITTY.bank || {};
+  let html = `<div class="panel"><h2>💰 Kitty</h2>
+    ${kittyOn() ? `<details class="kset"><summary>⚙️ Kitty settings &amp; bank details</summary>` : ""}
+    <p class="faint" style="margin-bottom:8px">Everyone pays in up front. Each finalised week takes the stake off, each Last Man round takes the buy-in off, and winnings go straight back on. People can go into the red and keep playing — they get an IOU stamp on their head and a line in the nag. You only record money in and out.</p>
+    <div class="cfgrow">
+      <label class="lmstoggle"><input type="checkbox" id="k-on" ${KITTY.enabled ? "checked" : ""}> Kitty on</label>
+      <div class="field"><label>Counts from GW</label><select id="k-start">${gws.map(g => `<option value="${g}" ${g === defStart ? "selected" : ""}>GW ${g}</option>`).join("")}</select></div>
+      <div class="field"><label>Top-up (£)</label><input type="number" id="k-topup" value="${KITTY.topup}" min="1" step="1"></div>
+    </div>
+    <div class="cfgrow">
+      <div class="field" style="flex:1 1 220px"><label>Starling Settle Up link</label><input type="url" id="k-link" placeholder="https://settleup.starlingbank.com/…" value="${esc(KITTY.payLink)}"></div>
+    </div>
+    <div class="cfgrow">
+      <div class="field"><label>Account name</label><input type="text" id="k-bname" value="${esc(B.name || "")}"></div>
+      <div class="field"><label>Sort code</label><input type="text" id="k-sort" placeholder="60-83-71" value="${esc(B.sort || "")}"></div>
+      <div class="field"><label>Account no.</label><input type="text" id="k-acc" value="${esc(B.acc || "")}"></div>
+      <button class="btn btn-gold" onclick="kittySaveSettings()">Save</button>
+    </div>${kittyOn() ? `</details>` : ""}`;
+  if (!kittyOn()){
+    html += `<p class="faint">Tick <b>Kitty on</b>, pick the gameweek it counts from and save. Then set everyone's starting balance — e.g. someone who paid £20 and has played 2 weeks starts on £10.</p></div>`;
+    return html;
+  }
+  const claims = Object.values(KITTY_CLAIMS).filter(c => PLAYERS[c.pid]);
+  if (claims.length) html += claims.map(c => `<div class="kclaim">⏳ <b>${esc(PLAYERS[c.pid].name)}</b> says they've paid <b>${fmtMoney(c.amt)}</b>
+      <span class="kcb"><button class="btn btn-sm btn-gold" onclick="kittyConfirm('${c.pid}', true)">✓ It's landed</button><button class="btn btn-sm" onclick="kittyConfirm('${c.pid}', false)">✗</button></span></div>`).join("");
+  const h = kittyHeld();
+  html += `<div class="ktot"><span>Balances <b>${fmtSigned(h.bal)}</b></span>${h.lms ? `<span>+ Last Man pot <b>${fmtMoney(h.lms)}</b></span>` : ""}<span>= you should be holding <b style="color:var(--gold)">${fmtSigned(h.total)}</b></span></div>
+    <div class="tbl-scroll"><table class="kitty-tbl"><tr><th>Player</th><th class="num">Balance</th><th></th></tr>
+    ${roster.map(([pid, p]) => { const b = kittyBal(pid); return `<tr><td>${avatarImg(pid, "ava-sm")}${esc(p.name)}</td>
+      <td class="num"><b class="${b < 0 ? "kminus" : b > 0 ? "kplus" : ""}">${fmtSigned(b)}</b></td>
+      <td style="white-space:nowrap"><button class="btn btn-gold" onclick="kittyTopup('${pid}')">+${fmtMoney(KITTY.topup)}</button>
+        <button class="btn" onclick="kittySet('${pid}')" title="Set their balance (starting balance or a correction)">Set…</button>
+        <button class="btn" onclick="kittyPayout('${pid}')" title="You sent them money out of the kitty">Paid out</button></td></tr>`; }).join("")}
+    </table></div>`;
+  const recent = (KITTY.entries || []).slice(-12).reverse();
+  if (recent.length) html += `<div class="khist"><div class="faint" style="margin:8px 0 2px">Recent money in and out</div>${recent.map(e => `<div class="kh"><span>${new Date(+e.at).toLocaleDateString("en-GB", { day: "numeric", month: "short" })} · ${esc(PLAYERS[e.pid]?.name || e.pid)} · ${esc(e.note || KITTY_KIND[e.kind] || "")}</span>
+      <span><span class="${e.amt > 0 ? "kplus" : "kminus"}">${fmtSigned(e.amt)}</span> <button class="btn btn-sm" onclick="kittyUndo('${e.id}')" title="Remove this entry">✕</button></span></div>`).join("")}</div>`;
+  return html + `</div>`;
+}
+
 /* ---------- loser roast ---------- */
 // Requested by the league: foul-mouthed banter for last place. All in good fun.
 const ROASTS = [
@@ -1750,7 +1999,12 @@ function pickMsg(cat, builtins, seed, subs, pid){
 // ---- player heads ----
 function avatarImg(pid, cls){
   const src = AVATARS[pid];
-  return src ? `<img class="ava ${cls||""}" src="${src}" data-pid="${esc(pid)}" alt="">` : "";
+  if (!src) return "";
+  const img = `<img class="ava ${cls||""}" src="${src}" data-pid="${esc(pid)}" alt="">`;
+  // in the red with the kitty: IOU stamp until they pay up
+  if (KITTY_BAL && KITTY_BAL[pid] < 0)
+    return `<span class="iouwrap${/ava-th|ava-h2h/.test(cls || "") ? " blk" : ""}" title="owes the kitty ${fmtMoney(-KITTY_BAL[pid])}">${img}<b class="iou">IOU</b></span>`;
+  return img;
 }
 // Mathematically out of the week: a red paintbrush X across their head
 // (thumbnails), and an OUT rubber stamp when the head is tapped and zoomed.
@@ -2415,7 +2669,11 @@ function stragglers(gw, now){
   if (st && !st.winners && st.pickGw === gw)
     lms = st.entrants.filter(p => !st.out[p] && !st.brink[p] && lmsPickOf(p, gw) === null)
       .map(pid => ({ pid, name: PLAYERS[pid]?.name || pid })).sort((a,b) => a.name.localeCompare(b.name));
-  return { list, lms, left, total: fx.length, deadline: dl };
+  // kitty: anyone who can't cover this week's stake
+  const topup = kittyOn() ? Object.entries(PLAYERS)
+    .filter(([pid,p]) => p.active !== false && !isOut(gw, pid) && kittyBal(pid) < (gwStake(gw) || 0))
+    .map(([pid,p]) => ({ pid, name: p.name })).sort((a,b) => a.name.localeCompare(b.name)) : [];
+  return { list, lms, topup, left, total: fx.length, deadline: dl };
 }
 const NAG_LINES = [
   "Get your picks in, you lazy sods.",
@@ -2429,6 +2687,7 @@ function nagText(gw, s){
   return `🚨 LEFUCK GW ${gw} locks in ${fmtLeft(s.left)} (${fmtKo(s.deadline.toISOString())}).\n` +
     (s.list.length ? `Still to predict: ${names(s.list)}.\n` : "") +
     (s.lms?.length ? `🪓 Last Man pick needed: ${names(s.lms)}.\n` : "") +
+    (s.topup?.length ? `💸 Top up the kitty: ${names(s.topup)}.\n` : "") +
     `${NAG_LINES[gw % NAG_LINES.length]}\n👉 ${location.origin}${location.pathname}`;
 }
 async function copyText(txt){
@@ -2442,19 +2701,20 @@ async function copyText(txt){
 }
 async function copyNag(gw, btn){
   const s = stragglers(gw);
-  if (!s || !(s.list.length || s.lms.length)) return;
+  if (!s || !(s.list.length || s.lms.length || s.topup.length)) return;
   const ok = await copyText(nagText(gw, s));
   if (btn){ btn.textContent = ok ? "✓ Copied — paste it in the group" : "Couldn't copy"; setTimeout(() => btn.textContent = "📋 Copy nag", 2500); }
 }
 function nagBannerHtml(gw){
   const s = stragglers(gw);
-  if (!s || !(s.list.length || s.lms.length)) return "";
-  const meLate = s.list.some(r => r.pid === MYPID) || s.lms.some(r => r.pid === MYPID);
+  if (!s || !(s.list.length || s.lms.length || s.topup.length)) return "";
+  const meLate = s.list.some(r => r.pid === MYPID) || s.lms.some(r => r.pid === MYPID) || s.topup.some(r => r.pid === MYPID);
   const chips = rs => rs.map(r => `<span class="nagname ${r.pid===MYPID?"nagme":""}">${avatarImg(r.pid, "ava-sm")}${esc(r.pid===MYPID ? "You" : r.name.split(" ")[0])}</span>`).join("");
   const wa = "https://wa.me/?text=" + encodeURIComponent(nagText(gw, s));
   return `<div class="banner nag"><div class="naghead">⏰ <b id="nag-left" data-dl="${s.deadline.getTime()}">${fmtLeft(s.left)}</b> to the deadline — still waiting on:</div>
     ${s.list.length ? `<div class="naglbl">Predictions</div><div class="nagnames">${chips(s.list)}</div>` : ""}
     ${s.lms.length ? `<div class="naglbl">🪓 Last Man pick</div><div class="nagnames">${chips(s.lms)}</div>` : ""}
+    ${s.topup.length ? `<div class="naglbl">💸 Top up the kitty</div><div class="nagnames">${chips(s.topup)}</div>` : ""}
     ${meLate ? `<div class="nagme-line">…and one of them is you. Practise what you preach.</div>` : ""}
     <div class="nagbtns"><button class="btn" onclick="copyNag(${gw}, this)">📋 Copy nag</button><a class="btn" href="${esc(wa)}" target="_blank" rel="noopener">💬 Send to WhatsApp</a></div></div>`;
 }
@@ -3566,16 +3826,16 @@ function lmsAdminHtml(roster){
   const paid = r.paid || {}, ins = new Set(r.entrants || []);
   const lateGw = lmsLateGw(), latePids = r.late?.gw === lateGw ? (r.late.pids || []) : [];
   const nIn = ins.size, nPaid = [...ins].filter(p => paid[p]).length;
-  html += `<p class="muted" style="margin:10px 0 6px">Round ${r.no || 1} · from GW ${r.startGw} · pot <b style="color:var(--gold)">${fmtMoney(lmsPot())}</b> · collected ${fmtMoney(nPaid * (+LMS.buyIn || 0))} (${nPaid}/${nIn} paid)
+  html += `<p class="muted" style="margin:10px 0 6px">Round ${r.no || 1} · from GW ${r.startGw} · pot <b style="color:var(--gold)">${fmtMoney(lmsPot())}</b> ${kittyOn() ? "· buy-ins come out of the kitty" : `· collected ${fmtMoney(nPaid * (+LMS.buyIn || 0))} (${nPaid}/${nIn} paid)`}
     ${st?.rollover ? ` · <b style="color:var(--gold)">🔥 includes ${fmtMoney(st.rollover)} rolled over</b>` : ""}
     ${st?.wipeout ? ` · <b style="color:var(--red)">💥 everyone out GW ${st.endGw} — roll it over</b>` : st?.winners?.length ? ` · <b style="color:var(--green)">won by ${esc(st.winners.map(p => PLAYERS[p]?.name).join(" & "))} (GW ${st.endGw})</b>` : st ? ` · ${st.alive.length} standing` : ""}</p>
     ${lateGw !== null ? `<p class="faint" style="margin:6px 0">🔓 <b style="color:var(--ink)">Late pass</b> — GW ${lateGw}'s deadline has passed. Tick anyone who forgot to let them pick now (only teams whose game hasn't kicked off; it lapses once every game has started).${latePids.length ? ` <b style="color:var(--gold)">Open for ${esc(latePids.map(p => PLAYERS[p]?.name.split(" ")[0]).join(", "))}.</b>` : ""}</p>` : ""}
-    <div class="tbl-scroll"><table><tr><th>Player</th><th class="num">In</th><th class="num">Paid</th>${lateGw !== null ? `<th class="num">Late GW${lateGw}</th>` : ""}<th>Status</th>${lmsChainRounds().length ? `<th class="num" title="Buy-ins into this pot across rollovers">Put in</th>` : ""}</tr>
+    <div class="tbl-scroll"><table><tr><th>Player</th><th class="num">In</th>${kittyOn() ? "" : `<th class="num">Paid</th>`}${lateGw !== null ? `<th class="num">Late GW${lateGw}</th>` : ""}<th>Status</th>${lmsChainRounds().length ? `<th class="num" title="Buy-ins into this pot across rollovers">Put in</th>` : ""}</tr>
     ${roster.map(([pid,p]) => `<tr><td>${avatarImg(pid, "ava-sm")}${esc(p.name)}</td>
       <td class="num"><input type="checkbox" ${ins.has(pid) ? "checked" : ""} onchange="lmsSetIn('${pid}', this.checked)"></td>
-      <td class="num"><input type="checkbox" ${paid[pid] ? "checked" : ""} ${ins.has(pid) ? "" : "disabled"} onchange="lmsSetPaid('${pid}', this.checked)"></td>
+      ${kittyOn() ? "" : `<td class="num"><input type="checkbox" ${paid[pid] ? "checked" : ""} ${ins.has(pid) ? "" : "disabled"} onchange="lmsSetPaid('${pid}', this.checked)"></td>`}
       ${lateGw !== null ? `<td class="num"><input type="checkbox" ${latePids.includes(pid) ? "checked" : ""} ${ins.has(pid) && !st?.out[pid] && !st?.winners ? "" : "disabled"} onchange="lmsSetLate('${pid}', ${lateGw}, this.checked)">${ins.has(pid) && !st?.out[pid] && lmsPickOf(pid, lateGw) === null ? ' <span class="faint" title="no pick for this week">⚠</span>' : ""}</td>` : ""}
-      <td>${!ins.has(pid) ? '<span class="faint">—</span>' : st?.winners?.includes(pid) ? "👑 winner" : st?.out[pid] ? `💀 out GW${st.out[pid].gw}` : "standing"}${ins.has(pid) && !paid[pid] ? ' <span class="ptsbadge pts-wrong">owes</span>' : ""}</td>${lmsChainRounds().length ? `<td class="num">${(() => { const pi = lmsPutIn(pid); return pi.n ? `${fmtMoney(pi.amt)} <span class="faint">· ${pi.n}×</span>` : '<span class="faint">—</span>'; })()}</td>` : ""}</tr>`).join("")}
+      <td>${!ins.has(pid) ? '<span class="faint">—</span>' : st?.winners?.includes(pid) ? "👑 winner" : st?.out[pid] ? `💀 out GW${st.out[pid].gw}` : "standing"}${ins.has(pid) && !paid[pid] && !kittyOn() ? ' <span class="ptsbadge pts-wrong">owes</span>' : ""}</td>${lmsChainRounds().length ? `<td class="num">${(() => { const pi = lmsPutIn(pid); return pi.n ? `${fmtMoney(pi.amt)} <span class="faint">· ${pi.n}×</span>` : '<span class="faint">—</span>'; })()}</td>` : ""}</tr>`).join("")}
     </table></div>
     <div class="cfgrow" style="margin-top:12px"><div class="field"><label>New round starts</label>${startSel}</div>
       <button class="btn ${st?.winners ? "btn-gold" : ""}" onclick="lmsNewRound()">${st?.wipeout ? `🔁 Roll over ${fmtMoney(st.pot)} & start round ${(r.no || 1) + 1}` : st?.winners?.length ? "🏁 Bank it & start round " + ((r.no || 1) + 1) : "↺ Reset — start a new round"}</button>
@@ -3697,6 +3957,9 @@ function gwNavHtml(which, gw){
 
 function renderAll(){
   if (!ME) return;
+  KITTY_BAL = kittyOn() ? kittyBalances() : null;
+  renderKittyPill();
+  if ($("kitty-overlay") && !$("kitty-overlay").classList.contains("hidden")) renderKittyCard();
   maybeShowStillIn();
   if (curTab==="predict") renderPredict();
   if (curTab==="week") renderWeek();
@@ -4120,12 +4383,12 @@ function renderBoard(){
     const winGap = Math.abs(me.wins - rival.wins);
     const gap = winGap ? `${sign}${winGap} <small>win${winGap === 1 ? "" : "s"}</small>`
                        : `${sign}${Math.abs(me.pts - rival.pts)} <small>pts</small>`;
-    const net = moneyAgg().find(r => r.pid === MYPID)?.net ?? 0;
+    const net = kittyOn() ? kittyBal(MYPID) : (moneyAgg().find(r => r.pid === MYPID)?.net ?? 0);
     html += `<div class="panel pulsestrip">
       <div class="pcell"><div class="pv" style="color:var(--gold)">${me.wins} 🏆</div><div class="pk">weekly wins</div></div>
       <div class="pcell"><div class="pv">${ordinal(meIdx + 1)} <small>/ ${rows.length}</small></div><div class="pk">season position</div></div>
       <div class="pcell"><div class="pv" style="color:${lead ? "var(--green)" : "var(--red)"}">${gap}</div><div class="pk">${lead ? "clear of" : "behind"} ${esc(rival.name.split(" ")[0])}</div></div>
-      <div class="pcell"><div class="pv" style="color:${net > 0 ? "var(--green)" : net < 0 ? "var(--red)" : "var(--ink)"}">${net > 0 ? "+" : net < 0 ? "−" : ""}${fmtMoney(Math.abs(net))}</div><div class="pk">net this period</div></div>
+      <div class="pcell"><div class="pv" style="color:${net > 0 ? "var(--green)" : net < 0 ? "var(--red)" : "var(--ink)"}">${net > 0 ? "+" : net < 0 ? "−" : ""}${fmtMoney(Math.abs(net))}</div><div class="pk">${kittyOn() ? "in the kitty" : "net this period"}</div></div>
     </div>`;
   }
   html += `<div class="panel"><h2>Leaderboard
@@ -4157,15 +4420,25 @@ function renderBoard(){
   }
   html += h2hHtml();
 
-  // money: running balances since the last settle-up
-  const mrows = moneyAgg();
+  // money: the kitty if it's on, else running balances since the last settle-up
+  if (kittyOn()){
+    const kb = Object.entries(PLAYERS).filter(([, p]) => p.active !== false).map(([pid, p]) => ({ pid, name: p.name, bal: kittyBal(pid) }))
+      .sort((a, b) => b.bal - a.bal || a.name.localeCompare(b.name));
+    html += `<div class="panel"><h2>💰 The kitty</h2>
+      <p class="faint" style="margin-bottom:10px">Stakes and Last Man buy-ins come off, winnings go on. Tap your balance at the top to top up.</p>
+      <div class="tbl-scroll"><table><tr><th>Player</th><th class="num">Balance</th></tr>
+      ${kb.map(r => `<tr class="${r.pid === MYPID ? "me" : ""}"><td>${avatarImg(r.pid, "ava-sm")}${esc(r.name)}${r.bal < 0 ? ' <span class="ptsbadge pts-none">owes</span>' : ""}</td>
+        <td class="num"><b style="color:${r.bal > 0 ? "var(--green)" : r.bal < 0 ? "var(--red)" : "var(--ink-dim)"}">${fmtSigned(r.bal)}</b></td></tr>`).join("")}
+      </table></div></div>`;
+  }
+  const mrows = kittyOn() ? [] : moneyAgg();
   const mgws = unsettledMoneyGws();
   const lastSettle = SETTLEMENTS.map(s=>s.settledAt).filter(Boolean).sort((a,b)=>(b.seconds||0)-(a.seconds||0))[0];
-  html += `<div class="panel"><h2>💰 The pot — current period</h2>
+  if (!kittyOn()) html += `<div class="panel"><h2>💰 The pot — current period</h2>
     <p class="faint" style="margin-bottom:10px">${mgws.length
       ? `Covers ${mgws.length} finalised week${mgws.length>1?"s":""} (GW ${mgws.map(g=>g.gw).join(", ")})${lastSettle?.toDate ? " since the pay-out on " + lastSettle.toDate().toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"}) : ""}. Positive = takes money out at the next pay-out; negative = pays in.`
       : "No money on the board yet — balances appear when a gameweek is finalised."}</p>`;
-  if (mrows.length){
+  if (!kittyOn() && mrows.length){
     html += `<div class="tbl-scroll"><table>
       <tr><th>Player</th><th class="num">Weeks</th><th class="num">Staked</th><th class="num">Won</th><th class="num">Net</th></tr>`;
     for (const r of mrows){
@@ -4175,11 +4448,11 @@ function renderBoard(){
     }
     html += `</table></div>`;
   }
-  if (ME.admin && mgws.length){
+  if (!kittyOn() && ME.admin && mgws.length){
     html += `<div style="margin-top:12px"><button class="btn btn-gold" onclick="settleUp()">💸 Settle up &amp; reset (record pay-out)</button>
       <span class="faint" style="margin-left:10px">Snapshots the balances above as paid, then the running totals start again from zero.</span></div>`;
   }
-  html += `</div>`;
+  if (!kittyOn()) html += `</div>`;
 
   // past pay-outs
   if (SETTLEMENTS.length){
@@ -4212,7 +4485,7 @@ function renderBoard(){
 /* ---------- TAB: admin ---------- */
 // Admin as collapsible sections, match-day tool first and open by default;
 // open/closed is remembered per device.
-const ADMIN_ORDER = ["gameweek", "players", "lms", "settings", "banter", "add"];
+const ADMIN_ORDER = ["gameweek", "kitty", "players", "lms", "settings", "banter", "add"];
 function adminOpenSet(){
   try { const v = JSON.parse(localStorage.getItem("lefuck_admin_open")); if (Array.isArray(v)) return new Set(v); } catch(e){}
   return new Set(["gameweek"]);
@@ -4223,7 +4496,7 @@ function adminToggle(key, open){
 }
 function adminKey(title){
   const t = title.toLowerCase();
-  return t.startsWith("gameweek control") ? "gameweek" : t.startsWith("players") ? "players" : t.includes("last man") ? "lms"
+  return t.startsWith("gameweek control") ? "gameweek" : t.includes("kitty") ? "kitty" : t.startsWith("players") ? "players" : t.includes("last man") ? "lms"
     : t.startsWith("league settings") ? "settings" : t.startsWith("banter") ? "banter" : t.startsWith("add a player") ? "add" : null;
 }
 function adminSections(el, sums){
@@ -4284,6 +4557,7 @@ function renderAdmin(){
     </div>
     <p class="faint">Changes apply to any week not yet finalised. Finalised weeks keep the points and stake they were scored with. The stake can also be overridden for a single week in Gameweek control. The proxy (a free Cloudflare Worker, setup in the README) makes live scores near-instant — leave blank to rely on the standard feed.</p></div>`;
 
+  html += kittyAdminHtml(roster);
   html += lmsAdminHtml(roster);
 
   /* banter messages */
@@ -4349,7 +4623,7 @@ function renderAdmin(){
     </div>`;
   }
   html += `</div>
-  <p class="faint" style="margin-top:8px">Toggle a player <b>Out</b> for each gameweek they haven't paid for — they're excluded from that week's table and can't enter predictions. Everyone defaults to In each week. Removing a player keeps their history in finalised weeks but hides them from login and tables; codes can be reset any time if someone loses theirs.</p>`;
+  <p class="faint" style="margin-top:8px">${kittyOn() ? `Toggle a player <b>Out</b> for any gameweek they're sitting out — they're left out of that week's table and aren't charged a stake.` : `Toggle a player <b>Out</b> for each gameweek they haven't paid for — they're excluded from that week's table and can't enter predictions.`} Everyone defaults to In each week. Removing a player keeps their history in finalised weeks but hides them from login and tables; codes can be reset any time if someone loses theirs.</p>`;
   if (retired.length){
     html += `<p class="muted" style="margin-top:10px">Removed: ${retired.map(([pid,p])=>`${esc(p.name)} <button class="btn btn-sm" onclick="setPlayer('${pid}',{active:true})">Restore</button>`).join(" · ")}</p>`;
   }
@@ -4410,6 +4684,8 @@ function renderAdmin(){
   adminSections(el, {
     gameweek: `GW ${gw} · ${gwDoc?.finalized ? "finalised ✓" : !gwLocked(gw) ? "open for picks" : gwFixtures(gw).every(f => fixtureResult(gw, f)) ? "ready to finalise" : "in play"}`,
     players: `${roster.length} active`,
+    kitty: !kittyOn() ? "off" : (() => { const nc = Object.keys(KITTY_CLAIMS).filter(p => PLAYERS[p]).length, nr = roster.filter(([pid]) => kittyBal(pid) < 0).length;
+      return `${fmtSigned(kittyHeld().total)} held${nr ? ` · ${nr} in the red` : ""}${nc ? ` · ⏳ ${nc} to confirm` : ""}`; })(),
     lms: !LMS.enabled ? "off" : !LMS.round ? "on · no round" : lst?.wipeout ? "everyone out — roll it over" : lst?.winners?.length ? "won — start a new round" : `on · ${lst?.alive.length ?? 0} standing · ${fmtMoney(lst?.pot ?? 0)}`,
     settings: `${CONFIG.result}/${CONFIG.exact} pts · ${fmtMoney(CONFIG.stake)} stake`,
     banter: `${["winner","loser","stillin","out"].reduce((n,k) => n + (MSGS[k]||[]).length, 0)} custom lines`,
