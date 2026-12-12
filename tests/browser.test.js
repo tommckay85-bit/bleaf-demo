@@ -702,6 +702,16 @@ const FIREBASE_STUB = `
   assert(gazCard.includes('Wooden Spoonist') && gazCard.includes('Trophy cabinet'), "a player's card shows badges and trophies");
   assert((await page.$$('#pc-card .h2hcard img.ava-h2h')).length >= 1 && gazCard.includes('You v Gaz'), 'card has the head-to-head fight');
   await page.screenshot({ path: OUT + '/shot-17-player-card.png' });
+  assert(!!(await page.$('#tab-board button:has-text("Season awards video")')), 'season awards video button under the table');
+  const cer = await page.evaluate(async () => {
+    const A = await ceremonyAssets(); if (!A) return null;
+    const c = document.createElement('canvas'); c.width = 1080; c.height = 1350; const x = c.getContext('2d');
+    const secs = ceremonySecs(A.D), shots = [];
+    for (const tt of [1, 3.5, 6.3, secs - 1]){ paintCeremony(x, A, tt); shots.push(c.toDataURL('image/png')); }
+    return { awards: A.D.aw.map(a => a.t), secs, shots };
+  });
+  assert(cer && cer.awards.includes('Player of the season') && cer.awards.includes('Wooden Spoonist'), 'ceremony has the awards (' + (cer && cer.awards) + ')');
+  cer.shots.forEach((d, k) => fs.writeFileSync(OUT + '/shot-35-awards-' + k + '.png', Buffer.from(d.split(',')[1], 'base64')));
   await page.click('#pc-card button:has-text("Close")'); await page.waitForTimeout(100);
 
   // ---- score popup: tap anywhere on the score boxes ----

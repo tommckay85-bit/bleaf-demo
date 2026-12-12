@@ -3884,7 +3884,7 @@ async function recordCardVideo(gw, canvas, onProgress){
     file: typeof File === "function" ? new File([blob], `lefuck-gw${gw}.${ext}`, { type }) : null };
 }
 let CARD_VIDEO = {}; // gw -> recorded video (per page load)
-async function shareResultVideo(gw){
+async function shareResultVideo(gw, alt){
   if (!$("vid-overlay")){
     document.body.insertAdjacentHTML("beforeend", `
       <div id="vid-overlay" class="roast-overlay hidden">
@@ -3903,10 +3903,12 @@ async function shareResultVideo(gw){
   const shareBtn = $("vid-share"), dl = $("vid-dl");
   shareBtn.classList.add("hidden"); dl.classList.add("hidden");
   ov.classList.remove("hidden");
-  let v = CARD_VIDEO[gw];
-  if (!v || v.sig !== cardSig(gw)){
+  const vkey = alt ? alt.key : gw, vsig = alt ? JSON.stringify(ceremonyData()) : cardSig(gw);
+  let v = CARD_VIDEO[vkey];
+  if (!v || v.sig !== vsig){
     if (!cardVideoType()){
-      msg.textContent = "This phone can't make videos in the browser — here's the picture instead.";
+      msg.textContent = alt ? "This phone can't make videos in the browser — try it on another phone or a laptop." : "This phone can't make videos in the browser — here's the picture instead.";
+      if (alt) return;
       const card = await prepCard(gw);
       if (card) stage.innerHTML = `<img src="${card.url}" alt="" style="width:100%;border-radius:10px">`;
       return;
@@ -3916,23 +3918,172 @@ async function shareResultVideo(gw){
     stage.innerHTML = ""; stage.appendChild(canvas);
     msg.textContent = "Making your video… (keep this screen open)";
     $("vid-bar").classList.remove("hidden");
-    v = await recordCardVideo(gw, canvas, p => { bar.style.width = Math.round(p * 100) + "%"; });
-    if (!v){ msg.textContent = "Couldn't make the video on this phone — try 📤 Share result card instead."; return; }
-    v.sig = cardSig(gw); CARD_VIDEO[gw] = v;
+    const prog = p => { bar.style.width = Math.round(p * 100) + "%"; };
+    v = alt ? await alt.make(canvas, prog) : await recordCardVideo(gw, canvas, prog);
+    if (!v){ msg.textContent = "Couldn't make the video on this phone" + (alt ? "." : " — try 📤 Share result card instead."); return; }
+    v.sig = vsig; CARD_VIDEO[vkey] = v;
   }
   $("vid-bar").classList.add("hidden");
   stage.innerHTML = `<video src="${v.url}" autoplay loop muted playsinline style="width:100%;border-radius:10px;display:block"></video>`;
   msg.textContent = "Done — share it to the group, or save it to your phone.";
-  dl.href = v.url; dl.download = `lefuck-gw${gw}.${v.ext}`; dl.classList.remove("hidden");
+  dl.href = v.url; dl.download = `${alt ? alt.fname : "lefuck-gw" + gw}.${v.ext}`; dl.classList.remove("hidden");
   // a fresh tap shares it (phones only allow the share sheet straight from a tap)
   if (v.file && navigator.canShare && navigator.canShare({ files: [v.file] })){
     shareBtn.classList.remove("hidden");
     shareBtn.onclick = async () => {
-      try { await navigator.share({ files: [v.file], text: `LEFUCK · GW ${gw} results` }); }
+      try { await navigator.share({ files: [v.file], text: alt ? alt.text : `LEFUCK · GW ${gw} results` }); }
       catch(e){ if (e.name !== "AbortError") msg.textContent = "Couldn't open the share sheet — use ⬇ Save, then send it from your photos."; }
     };
   }
 }
+/* ---------- season awards ceremony (video) ---------- */
+// The season so far as an awards show: champion, wooden spoonist, sniper,
+// banker, deluded — and where the Monkey would finish.
+function ceremonyData(){
+  const rows = seasonAgg(null);
+  if (!rows.length) return null;
+  const bd = seasonBadges(), aw = [];
+  const holder = key => Object.entries(bd).filter(([, l]) => l.some(b => b.key === key)).map(([pid, l]) => ({ pid, n: l.find(b => b.key === key).n }));
+  const nm = pid => (PLAYERS[pid]?.realName || PLAYERS[pid]?.name || nameOfAny(pid) || "?").split(" ")[0];
+  const champ = rows[0];
+  aw.push({ e: "🏆", t: "Player of the season", pid: champ.pid, name: nm(champ.pid), stat: `${champ.wins} weekly win${champ.wins === 1 ? "" : "s"} · ${champ.pts} pts`, col: "#ffd75e" });
+  const sp = holder("spoon")[0];
+  if (sp) aw.push({ e: "🥄", t: "Wooden Spoonist", pid: sp.pid, name: nm(sp.pid), stat: `bottom ${sp.n} time${sp.n === 1 ? "" : "s"}`, col: "#ff8a9c" });
+  const sn = holder("sniper")[0];
+  if (sn) aw.push({ e: "🎯", t: "The Sniper", pid: sn.pid, name: nm(sn.pid), stat: `${sn.n} exact scores`, col: "#8fe3ff" });
+  const bk = holder("banker")[0];
+  if (bk) aw.push({ e: "💰", t: "The Banker", pid: bk.pid, name: nm(bk.pid), stat: `${fmtMoney(bk.n)} won`, col: "#8fd8ac" });
+  const de = holder("deluded")[0];
+  if (de) aw.push({ e: "🤡", t: "Most Deluded", pid: de.pid, name: nm(de.pid), stat: `${de.n} predictions that scored nothing`, col: "#ffb36b" });
+  let monkey = null;
+  if (CONFIG.monkey === true){
+    let mp = 0; const weeks = finalisedWeeks();
+    for (const g of weeks){ const m = monkeyScore(g.gw); if (m) mp += m.pts; }
+    const above = rows.filter(r => r.pts > mp).length;
+    monkey = { pts: mp, pos: above + 1, of: rows.length + 1, beat: rows.filter(r => r.pts < mp).map(r => nm(r.pid)) };
+  }
+  return { aw, monkey, top: rows.slice(0, 5).map((r, i) => ({ pos: i + 1, name: nm(r.pid), wins: r.wins, pts: r.pts })), weeks: finalisedWeeks().length };
+}
+const CER_INTRO = 2.2, CER_AWARD = 2.8, CER_OUTRO = 4;
+function ceremonySecs(D){ return CER_INTRO + D.aw.length * CER_AWARD + (D.monkey ? CER_AWARD : 0) + CER_OUTRO; }
+async function ceremonyAssets(){
+  const D = ceremonyData();
+  if (!D) return null;
+  const logo = await loadImg("data:image/svg+xml;charset=utf-8," + encodeURIComponent(LOGO_SVG.replace("<svg ", '<svg width="200" height="228" ').replace("<g filter", LOGO_DEFS + "<g filter")));
+  for (const a of D.aw) a.img = await loadImg(AVATARS[a.pid]);
+  return { D, logo };
+}
+function paintCeremony(x, A, t){
+  const { D, logo } = A, W = 1080, H = 1350, F = "'Inter','Helvetica Neue',Arial,sans-serif";
+  const at = (t0, dur) => clamp01((t - t0) / dur);
+  x.save();
+  const bg = x.createLinearGradient(0, 0, 0, H);
+  bg.addColorStop(0, "#1a1430"); bg.addColorStop(.6, "#0b1020"); bg.addColorStop(1, "#05060b");
+  x.fillStyle = bg; x.fillRect(0, 0, W, H);
+  // stage spotlights sweeping
+  for (const k of [0, 1]){
+    const sx = W * (k ? .78 : .22) + Math.sin(t * 1.3 + k * 2) * 120;
+    const g = x.createRadialGradient(sx, 520, 10, sx, 520, 520);
+    g.addColorStop(0, "rgba(255,236,170,.10)"); g.addColorStop(1, "rgba(255,236,170,0)");
+    x.fillStyle = g; x.fillRect(0, 0, W, H);
+  }
+  x.textAlign = "center"; x.textBaseline = "alphabetic";
+  const awardAt = i => CER_INTRO + i * CER_AWARD;
+  const nAw = D.aw.length + (D.monkey ? 1 : 0), outroAt = CER_INTRO + nAw * CER_AWARD;
+  if (t < CER_INTRO){
+    const p = easeBack(at(.1, .7));
+    x.globalAlpha = at(0, .4);
+    if (logo){ x.save(); x.translate(W/2, 430); x.scale(p, p); x.drawImage(logo, -110, -125, 220, 250); x.restore(); }
+    x.fillStyle = "#ffd75e"; x.font = `900 92px ${F}`; x.fillText("LEFUCK", W/2, 680);
+    x.fillStyle = "#ffffff"; x.font = `800 60px ${F}`; x.fillText("SEASON AWARDS", W/2, 770);
+    x.fillStyle = "#8fa3c0"; x.font = `600 34px ${F}`; x.fillText(`after ${D.weeks} gameweek${D.weeks === 1 ? "" : "s"}`, W/2, 830);
+  } else if (t < outroAt){
+    const i = Math.floor((t - CER_INTRO) / CER_AWARD), lt = t - awardAt(i);
+    const fade = Math.min(1, lt / .25, (CER_AWARD - lt) / .25);
+    x.globalAlpha = Math.max(0, fade);
+    if (i < D.aw.length){
+      const a = D.aw[i];
+      x.font = `150px ${F}`; x.fillText(a.e, W/2, 260 - (1 - easeOut(clamp01(lt / .5))) * 80);
+      x.fillStyle = a.col; x.font = `900 66px ${F}`; x.fillText(a.t.toUpperCase(), W/2, 345);
+      const hp = lt < .35 ? 0 : easeBack(clamp01((lt - .35) / .5)), HH = 470;
+      if (hp > 0){
+        x.save(); x.translate(W/2, 455 + HH/2); x.scale(hp, hp);
+        if (a.img){ x.shadowColor = a.col; x.shadowBlur = 50; const w = Math.min(HH * a.img.width / a.img.height, 620); x.drawImage(a.img, -w/2, -HH/2, w, HH); }
+        else { x.font = `300px ${F}`; x.textBaseline = "middle"; x.fillText("🙂", 0, 0); }
+        x.restore();
+        if (i === 0){ // the crown drops on the champ
+          const cp = clamp01((lt - .9) / .6);
+          if (cp > 0){ x.save(); x.translate(W/2, 480 - (1 - easeBounce(cp)) * 380); x.rotate(-.18); x.font = `140px ${F}`; x.textBaseline = "middle"; x.fillText("👑", 0, 0); x.restore(); }
+        }
+      }
+      const np = easeOut(clamp01((lt - .7) / .4));
+      x.globalAlpha = Math.max(0, fade) * np;
+      x.fillStyle = "#ffffff"; x.font = `900 84px ${F}`; x.fillText(a.name, W/2, 1040 + (1 - np) * 40);
+      x.fillStyle = "#c9d6ea"; x.font = `600 40px ${F}`; x.fillText(a.stat, W/2, 1105 + (1 - np) * 40);
+    } else {
+      const m = D.monkey;
+      x.font = `260px ${F}`; x.fillText("🐒", W/2, 520 - (1 - easeBack(clamp01(lt / .6))) * 200);
+      x.fillStyle = "#ffb36b"; x.font = `900 62px ${F}`; x.fillText("THE MONKEY", W/2, 660);
+      x.fillStyle = "#ffffff"; x.font = `800 54px ${F}`; x.fillText(`would be ${ordinal(m.pos)} of ${m.of}`, W/2, 760);
+      x.fillStyle = "#c9d6ea"; x.font = `600 38px ${F}`; x.fillText(`${m.pts} pts from random picks`, W/2, 830);
+      if (m.beat.length){
+        x.fillStyle = "#ff8a9c"; x.font = `700 40px ${F}`;
+        const ls = wrapLines(x, "Beaten by it: " + m.beat.join(", "), W - 160).slice(0, 3);
+        ls.forEach((l, k) => x.fillText(l, W/2, 940 + k * 52));
+      }
+    }
+  } else {
+    const lt = t - outroAt;
+    x.globalAlpha = at(outroAt, .4);
+    x.fillStyle = "#ffd75e"; x.font = `900 64px ${F}`; x.fillText("THE TABLE", W/2, 250);
+    D.top.forEach((r, k) => {
+      const rp = easeOut(clamp01((lt - .2 - k * .2) / .4));
+      x.save(); x.globalAlpha = rp; x.translate((1 - rp) * 600, 0);
+      const y = 380 + k * 120;
+      x.textAlign = "left"; x.fillStyle = k === 0 ? "#ffd75e" : "#e8eef8"; x.font = `800 60px ${F}`;
+      x.fillText(`${k === 0 ? "🥇" : k === 1 ? "🥈" : k === 2 ? "🥉" : r.pos}  ${r.name}`, 150, y);
+      x.textAlign = "right"; x.font = `700 48px ${F}`; x.fillText(`${r.wins}🏆 ${r.pts}`, W - 150, y);
+      x.restore();
+    });
+    x.globalAlpha = at(outroAt + 1.5, .5);
+    x.textAlign = "center"; x.fillStyle = "#8fa3c0"; x.font = `600 34px ${F}`;
+    x.fillText("Same time next week, losers.", W/2, H - 120);
+  }
+  x.restore();
+}
+async function recordPainter(canvas, secs, frame, onProgress){
+  const mime = cardVideoType();
+  if (!mime || !canvas.captureStream) return null;
+  const S = canvas.width / 1080, x = canvas.getContext("2d");
+  const draw = t => { x.setTransform(S, 0, 0, S, 0, 0); frame(x, t); };
+  draw(0);
+  const rec = new MediaRecorder(canvas.captureStream(30), { mimeType: mime, videoBitsPerSecond: 5000000 });
+  const chunks = [];
+  rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+  const stopped = new Promise(r => rec.onstop = r);
+  rec.start(200);
+  const t0 = performance.now();
+  await new Promise(res => {
+    const tick = now => {
+      const t = (now - t0) / 1000;
+      draw(Math.min(t, secs));
+      if (onProgress) onProgress(Math.min(1, t / secs));
+      if (t < secs + .3) requestAnimationFrame(tick); else res();
+    };
+    requestAnimationFrame(tick);
+  });
+  rec.stop(); await stopped;
+  const type = mime.split(";")[0], ext = type === "video/mp4" ? "mp4" : "webm";
+  const blob = new Blob(chunks, { type });
+  return { blob, url: URL.createObjectURL(blob), ext, file: typeof File === "function" ? new File([blob], `lefuck-awards.${ext}`, { type }) : null };
+}
+async function shareCeremony(){
+  const A = await ceremonyAssets();
+  if (!A) return;
+  await shareResultVideo(null, { make: (canvas, prog) => recordPainter(canvas, ceremonySecs(A.D), (x, t) => paintCeremony(x, A, t), prog),
+    key: "awards", text: "🏆 LEFUCK season awards", fname: "lefuck-awards" });
+}
+
 let CARD_CACHE = {}; // gw -> { sig, file, url }
 function cardSig(gw){
   const d = resultCardData(gw);
@@ -4817,7 +4968,7 @@ function renderBoard(){
       <td class="num"><b>${r.pts}</b></td><td class="num">${r.exact}</td></tr>`;
   });
   if (!rows.length) html += `<tr><td colspan="5" class="muted">Nothing here yet — the table fills up once the admin finalises a gameweek.</td></tr>`;
-  html += `</table></div></div>`;
+  html += `</table></div>${rows.length && !sel ? `<div class="sharerow" style="margin-top:12px"><button class="btn btn-gold" onclick="shareCeremony()">🏆 Season awards video</button><span class="faint">Champion, spoonist, sniper, banker, most deluded — and where the Monkey would finish.</span></div>` : ""}</div>`;
 
   // money: the kitty if it's on, else running balances since the last settle-up
   if (kittyOn()){
