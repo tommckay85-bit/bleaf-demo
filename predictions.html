@@ -1346,7 +1346,6 @@ function gwDeadline(gw){
   return ks.length ? new Date(ks[0]) : null;
 }
 function gwLocked(gw){
-  if (GAMEWEEKS["gw"+gw]?.unlocked) return false; // admin override (testing)
   const d = gwDeadline(gw);
   return d ? new Date() >= d : false;
 }
@@ -1373,10 +1372,6 @@ function finalPick(gw, pid, f){
   const own = PREDS[gw]?.[pid]?.picks?.[f.id];
   if (own && own.h !== null && own.h !== undefined) return own;
   return CONFIG.monkey === true && PREDS[gw] ? monkeyPick(pid, f.id) : null;
-}
-function gwUnlockedByAdmin(gw){
-  const d = gwDeadline(gw);
-  return !!GAMEWEEKS["gw"+gw]?.unlocked && !!d && new Date() >= d;
 }
 function fixtureResult(gw, f){
   const ov = GAMEWEEKS["gw"+gw]?.overrides?.[f.id];
@@ -4089,8 +4084,6 @@ function renderChrome(){
   if (viewGw === null) viewGw = currentGw();
   if (adminGw === null) adminGw = viewGw;
   if (viewGw !== null && !PREDS[viewGw]) watchPreds(viewGw);
-  const rb = document.querySelector(".signout-right");
-  if (rb && !rb.querySelector(".hint")) rb.insertAdjacentHTML("beforeend", hintHtml("refresh", "Tap ↻ (or pull down) for the latest scores", "hint-bubble"));
   maybeShowRecap();
   maybeShowStillIn();
 }
@@ -4178,6 +4171,8 @@ function renderPredict(){
   // strip, grid, save, who's in); once locked it's for following the action
   const phase = !started && !fin ? "pre" : (fin || fx.every(f => fixtureResult(gw, f))) ? "done" : "live";
   const wk = phase === "pre" || !fx.length ? null : weekParts(gw);
+  if (ME.admin && !fin && fx.length && fx.every(f => fixtureResult(gw, f)))
+    html += `<div class="banner info finbanner">✅ <b>GW ${gw}'s results are all in.</b> <button class="btn btn-gold btn-sm" onclick="finalizeGw(${gw})">Finalise GW ${gw}</button> <span class="faint">— locks the table, pays the pot and kicks off the Monday Recap.</span></div>`;
   if (wk) html += wk.head;
   if (phase === "pre" && fx.length && !out){
     const done = Object.values(PREDS[gw] || {}).filter(p => Object.keys(p.picks || {}).length >= fx.length).length;
@@ -4609,7 +4604,7 @@ function renderBoard(){
 /* ---------- TAB: admin ---------- */
 // Admin as collapsible sections, match-day tool first and open by default;
 // open/closed is remembered per device.
-const ADMIN_ORDER = ["gameweek", "kitty", "players", "lms", "settings", "banter", "add"];
+const ADMIN_ORDER = ["gameweek", "kitty", "players", "lms", "settings"];
 function adminOpenSet(){
   try { const v = JSON.parse(localStorage.getItem("lefuck_admin_open")); if (Array.isArray(v)) return new Set(v); } catch(e){}
   return new Set(["gameweek"]);
@@ -4680,7 +4675,8 @@ function renderAdmin(){
     <div class="field" style="margin-top:10px"><label>Live score proxy URL (optional)</label>
       <input type="url" id="cfg-proxy" value="${esc(CONFIG.liveProxy||"")}" placeholder="https://your-worker.workers.dev — see the README">
     </div>
-    <p class="faint">Changes apply to any week not yet finalised. Finalised weeks keep the points and stake they were scored with. The stake can also be overridden for a single week in Gameweek control. The proxy (a free Cloudflare Worker, setup in the README) makes live scores near-instant — leave blank to rely on the standard feed.</p></div>`;
+    <p class="faint">Changes apply to any week not yet finalised. Finalised weeks keep the points and stake they were scored with. The proxy (a free Cloudflare Worker, setup in the README) makes live scores near-instant — leave blank to rely on the standard feed.</p>`;
+  const settingsOpen = html.length; // (banter is appended to this panel below)
 
   html += kittyAdminHtml(roster);
   html += lmsAdminHtml(roster);
@@ -4691,7 +4687,7 @@ function renderAdmin(){
   const customised = Object.entries(MSGS.perPlayer || {})
     .filter(([,v]) => ["winner","loser","stillin","out"].some(k => (v?.[k]||[]).length))
     .map(([p]) => PLAYERS[p]?.name).filter(Boolean);
-  html += `<div class="panel"><h2>Banter messages</h2>
+  let banter = `<h2 style="margin-top:22px">Banter messages</h2>
     <div class="cfgrow" style="margin-bottom:10px">
       <div class="field"><label>Who are these for?</label>
         <select onchange="adminMsgPid=this.value;renderAll()">
@@ -4711,14 +4707,15 @@ function renderAdmin(){
       <div class="field"><label>💀 Out mid-week (LOSER!)</label><textarea id="msg-out" rows="5" placeholder="One message per line — they rotate">${esc((mscope.out||[]).join("\n"))}</textarea></div>
     </div>
     <button class="btn btn-primary" style="margin-top:10px" onclick="saveMsgs()">Save ${mpid?`${esc(PLAYERS[mpid].name)}'s`:"league"} messages</button></div>`;
+  html = html.slice(0, settingsOpen) + banter + html.slice(settingsOpen);
 
   /* add player */
-  html += `<div class="panel"><h2>Add a player</h2>
+  const addHtml = `<h2 style="margin-top:22px">Add a player</h2>
     <div class="cfgrow">
       <div class="field"><label>Name</label><input id="np-name" maxlength="24" placeholder="e.g. Dave"></div>
       <button class="btn btn-gold" onclick="addPlayer()">Add &amp; generate code</button>
     </div>
-    <p class="faint">A unique login code is generated for each player — copy it from the table below and send it to them on WhatsApp. They sign in by picking their name and entering the code.</p></div>`;
+    <p class="faint">A unique login code is generated for each player — copy it from their card above and send it to them on WhatsApp. They sign in by picking their name and entering the code.</p>`;
 
   /* players & weekly in/out */
   html += `<div class="panel"><div class="panelhead"><h2>Players ${gw!==null?`<span class="tag">In / out from GW ${gw} on</span>`:""}</h2><button class="btn btn-sm" onclick="openBulkHeads()">📷 Upload heads</button></div>
@@ -4752,7 +4749,7 @@ function renderAdmin(){
   if (retired.length){
     html += `<p class="muted" style="margin-top:10px">Removed: ${retired.map(([pid,p])=>`${esc(p.name)} <button class="btn btn-sm" onclick="setPlayer('${pid}',{active:true})">Restore</button>`).join(" · ")}</p>`;
   }
-  html += `</div>`;
+  html += addHtml + `</div>`;
 
   if (gw === null){ el.innerHTML = html + `<div class="panel"><p class="muted">No fixture data — gameweek tools unavailable.</p></div>`; return; }
 
@@ -4763,29 +4760,17 @@ function renderAdmin(){
   html += `<div class="panel"><h2>Gameweek control</h2>${gwNavHtml("admin", gw)}
     <p class="muted" style="margin-bottom:10px">Results in for <b>${resultsIn}/${fx.length}</b> fixtures.
     ${gwDoc?.finalized ? `This week is <b style="color:var(--gold)">finalised</b> (scored at ${gwDoc.pointsUsed?.result}/${gwDoc.pointsUsed?.exact} pts${gwDoc.pot!==undefined?`, ${fmtMoney(gwDoc.stakeUsed||0)} stake, pot ${fmtMoney(gwDoc.pot)}`:""}).` : "Not yet finalised."}</p>`;
-  if (!gwDoc?.finalized){
-    html += `<div class="cfgrow" style="margin-bottom:12px">
-      <div class="field"><label>Stake this week (£)</label><input type="number" id="gw-stake" value="${gwStake(gw)}" min="0" step="0.5"></div>
-      <button class="btn" onclick="saveGwStake(${gw})">Save stake</button>
-      <span class="muted">Pot: <b>${fmtMoney(liveRows.length * gwStake(gw))}</b> (${liveRows.length} in × ${fmtMoney(gwStake(gw))}) — winner takes the lot</span>
-    </div>`;
-  }
+  if (!gwDoc?.finalized) html += `<p class="muted" style="margin-bottom:12px">Pot: <b>${fmtMoney(liveRows.length * gwStake(gw))}</b> (${liveRows.length} in × ${fmtMoney(gwStake(gw))}) — winner takes the lot</p>`;
   if (!gwDoc?.finalized){
     html += `<button class="btn btn-gold" onclick="finalizeGw(${gw})">Finalise GW ${gw} — declare winner &amp; runner-up</button>
       ${resultsIn<fx.length?'<span class="faint" style="margin-left:10px">⚠ not all results are in</span>':""}`;
   } else {
     html += `<button class="btn btn-danger" onclick="unfinalizeGw(${gw})">Un-finalise (re-open this week)</button>`;
   }
-  html += `<div style="margin-top:14px;padding-top:14px;border-top:1px solid var(--line)">
-    <button class="btn ${gwDoc?.unlocked?"btn-danger":""}" onclick="toggleUnlock(${gw})">${gwDoc?.unlocked?"🔒 Re-lock GW "+gw+" (back to normal)":"🔓 Unlock GW "+gw+" predictions"}</button>
-    <span class="faint" style="margin-left:10px">${gwDoc?.unlocked
-      ? "Unlocked — the deadline is ignored and everyone can edit predictions. Picks are hidden again while unlocked."
-      : "Testing tool: lets everyone edit predictions even after the deadline. Re-lock before the games count!"}</span>
-  </div>
-  <div style="margin-top:12px">
+  html += `<details class="kset" style="margin-top:14px"><summary>⚠️ Danger zone</summary>
     <button class="btn btn-danger btn-sm" onclick="wipeGw(${gw})">🗑 Wipe GW ${gw} data</button>
     <span class="faint" style="margin-left:10px">Deletes everyone's GW ${gw} predictions, results overrides, in/out flags and any finalised table — a clean slate for this week. Players, codes and other weeks untouched.</span>
-  </div>`;
+  </details>`;
 
   /* manual results */
   html += `<h2 style="margin-top:22px">Results — manual entry / override</h2>
@@ -4812,8 +4797,7 @@ function renderAdmin(){
     kitty: !kittyOn() ? "off" : (() => { const nc = Object.keys(KITTY_CLAIMS).filter(p => PLAYERS[p]).length, nr = roster.filter(([pid]) => kittyBal(pid) < 0).length;
       return `${fmtSigned(kittyHeld().total)} held${nr ? ` · ${nr} in the red` : ""}${nc ? ` · ⏳ ${nc} to confirm` : ""}`; })(),
     lms: !LMS.enabled ? "off" : !LMS.round ? "on · no round" : lst?.wipeout ? "everyone out — roll it over" : lst?.winners?.length ? "won — start a new round" : `on · ${lst?.alive.length ?? 0} standing · ${fmtMoney(lst?.pot ?? 0)}`,
-    settings: `${CONFIG.result}/${CONFIG.exact} pts · ${fmtMoney(CONFIG.stake)} stake`,
-    banter: `${["winner","loser","stillin","out"].reduce((n,k) => n + (MSGS[k]||[]).length, 0)} custom lines`,
+    settings: `${CONFIG.result}/${CONFIG.exact} pts · ${fmtMoney(CONFIG.stake)} stake${CONFIG.monkey ? " · 🐒 on" : ""} · ${["winner","loser","stillin","out"].reduce((n,k) => n + (MSGS[k]||[]).length, 0)} banter lines`,
   });
 }
 
@@ -4953,11 +4937,6 @@ async function saveMsgs(){
     adminMsg("League banter saved — your lines are in the rotation.");
   }
 }
-async function saveGwStake(gw){
-  const stake = Math.max(0, round2(+$("gw-stake").value||0));
-  await DB.collection("gameweeks").doc("gw"+gw).set({ stake }, { merge:true });
-  adminMsg(`GW ${gw} stake set to ${fmtMoney(stake)} per player.`);
-}
 async function settleUp(){
   const gws = unsettledMoneyGws(), rows = moneyAgg();
   if (!gws.length){ alert("Nothing to settle — no finalised weeks with money since the last pay-out."); return; }
@@ -4982,11 +4961,6 @@ async function wipeGw(gw){
     PREDS[gw] = {};
     adminMsg(`GW ${gw} wiped — ${dels.length} prediction${dels.length===1?"":"s"} deleted. Fresh start.`);
   } catch(e){ adminMsg("Wipe failed: " + esc(e.message), "err"); }
-}
-async function toggleUnlock(gw){
-  const cur = !!GAMEWEEKS["gw"+gw]?.unlocked;
-  await DB.collection("gameweeks").doc("gw"+gw).set({ unlocked: !cur }, { merge:true });
-  adminMsg(cur ? `GW ${gw} re-locked — normal deadline rules apply.` : `GW ${gw} <b>unlocked</b> for testing — remember to re-lock it.`);
 }
 // Sitting out is sticky: marking someone out from a week keeps them out of
 // every later week too, until they're marked back in. Bringing them back

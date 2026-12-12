@@ -140,13 +140,10 @@ run(`FEED.fixtures.push({id:900, gw:9, kickoff:'2027-01-01T15:00:00Z', h:1, a:2,
 assert.strictEqual(run('gwLocked(9)'), false, 'future gw unlocked');
 console.log('LOCK TESTS PASSED');
 
-// --- admin unlock override ---
+// --- no admin unlock any more: games lock one by one at kick-off ---
 run(`GAMEWEEKS = { gw1: { unlocked:true } }`);
-assert.strictEqual(run('gwLocked(1)'), false, 'unlocked gw ignores past deadline');
-assert.strictEqual(run('gwUnlockedByAdmin(1)'), true, 'unlock flag detected');
-run(`GAMEWEEKS = { gw1: { unlocked:false } }`);
-assert.strictEqual(run('gwLocked(1)'), true, 're-locked gw locks again');
-assert.strictEqual(run('gwUnlockedByAdmin(9)'), false, 'future gw not flagged as admin-unlocked');
+assert.strictEqual(run('gwLocked(1)'), true, 'an old unlocked flag is ignored');
+run(`GAMEWEEKS = {}`);
 console.log('UNLOCK TESTS PASSED');
 
 // --- money ---

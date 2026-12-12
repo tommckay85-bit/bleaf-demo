@@ -178,7 +178,8 @@ const FIREBASE_STUB = `
   const potTxt = await page.textContent('#tab-predict .potchip');
   assert(/£\d/.test(potTxt) && potTxt.includes('pot'), 'pot chip shows in the panel header (' + potTxt.trim() + ')');
   assert(await page.isVisible('#tab-predict .hint[data-hint=scores]'), 'one-time "tap any score" hint during play');
-  assert(await page.isVisible('.signout-right .hint-bubble'), 'one-time refresh hint bubble');
+  assert(!(await page.$('.signout-right .hint-bubble')), 'no refresh hint bubble over the tabs any more');
+  assert(!(await page.textContent('.signout-right')).includes('Sign out'), 'sign out moved off the header (it lives on your card)');
   assert((await page.textContent('.signout-right')).includes('↻'), 'refresh button in the header');
   assert(await page.$('#ptr') !== null, 'pull-to-refresh pill exists');
   assert(await page.evaluate(() => typeof hardRefresh === 'function'), 'hardRefresh wired');
@@ -477,7 +478,8 @@ const FIREBASE_STUB = `
   assert(adminTxt.includes('League settings'), 'admin league settings');
   assert(!!(await page.$('#cfg-stake')), 'stake config input');
   assert(!!(await page.$('#cfg-proxy')), 'live proxy URL setting');
-  assert(!!(await page.$('#gw-stake')), 'per-week stake control');
+  assert(!(await page.$('#gw-stake')) && !(await page.$('[onclick^="toggleUnlock"]')), 'no per-week stake or unlock tools');
+  assert(adminTxt.includes('Banter messages') && adminTxt.includes('Add a player'), 'banter folded into Settings, Add a player into Players');
   assert(adminTxt.includes('Wipe GW'), 'wipe-week tool present');
   assert(adminTxt.includes('Banter messages'), 'banter message editor present');
   assert(!!(await page.$('#msg-winner')), 'winner message textarea');
