@@ -361,8 +361,10 @@ tr.pos2 td{background:linear-gradient(90deg,rgba(154,167,181,.10),transparent 70
 .predgrid.hasyou .colme{border-right:none;width:auto;min-width:0;max-width:none}
 .predgrid .colyou{position:sticky;z-index:2;background:var(--panel);border-right:2px solid var(--steel);min-width:52px}
 .predgrid th.colyou{z-index:4}
-.predgrid input.pk-auto{opacity:1;border-style:dashed;color:var(--ink-dim);-webkit-text-fill-color:var(--ink-dim)}
-.predgrid .ko.autozero{color:var(--gold)}
+.pmonk{position:absolute;top:-9px;left:-7px;font-size:12px;line-height:12px;pointer-events:none;filter:drop-shadow(0 1px 2px rgba(0,0,0,.7))}
+.predgrid .ptsbadge.pk-monkey{opacity:.85}
+.pk-open{font-size:12px;color:var(--ink-faint)}
+.mkytag{font-size:11px;color:var(--ink-dim);margin-left:4px;white-space:nowrap}
 .predgrid input.pk-tbc{opacity:1;border-style:dashed}
 .predgrid input.pk-tbc::placeholder{color:var(--ink-faint);opacity:1}
 .predgrid tr.done td.colyou{background:var(--bg);border-right-color:var(--steel-dim)}
@@ -1064,7 +1066,7 @@ function startSubscriptions(){
   DB.collection("config").doc("settings").onSnapshot(d => {
     const c = d.exists ? d.data() : {};
     CONFIG = { result: c.result ?? DEFAULT_POINTS.result, exact: c.exact ?? DEFAULT_POINTS.exact,
-               stake: c.stake ?? DEFAULT_STAKE, liveProxy: c.liveProxy || "" };
+               stake: c.stake ?? DEFAULT_STAKE, liveProxy: c.liveProxy || "", monkey: c.monkey !== false };
     if (ME) renderAll();
   });
   DB.collection("gameweeks").onSnapshot(snap => {
@@ -1288,8 +1290,10 @@ function crestOrBadge(id){ // fixture rows: crest if we have one, text roundel i
   return u ? `<img class="crest" src="${u}" alt="" loading="lazy" onerror="this.style.display='none'">`
            : `<span class="badge">${esc(teamShort(id))}</span>`;
 }
-// The whole gameweek locks at the kickoff of its FIRST match: no new
-// predictions and no edits after that, and only then are picks revealed.
+// Each game locks at its own kick-off: you can predict (or change) any game
+// that hasn't started, and everyone's pick for a game is revealed the moment
+// it kicks off. The gameweek "deadline" is the first kick-off — the week is
+// under way from then (nags stop, the live view takes over).
 function gwDeadline(gw){
   const ks = gwFixtures(gw).map(f=>f.kickoff).filter(Boolean).sort();
   return ks.length ? new Date(ks[0]) : null;
@@ -1299,19 +1303,30 @@ function gwLocked(gw){
   const d = gwDeadline(gw);
   return d ? new Date() >= d : false;
 }
-// Late entry: a player with no predictions in by the deadline can still get in
-// while games remain. Anything already kicked off counts as 0–0 for them, and
-// everyone else's picks stay hidden from them until they've saved.
-function lateEntryOpen(gw, pid){
-  pid = pid ?? MYPID;
-  if (!pid || gw === null || gw === undefined || !gwLocked(gw) || GAMEWEEKS["gw"+gw]?.finalized || isOut(gw, pid)) return false;
-  if (!PLAYERS[pid] || PLAYERS[pid].active === false) return false;
-  const preds = PREDS[gw];
-  if (!preds) return false; // still loading
-  if (Object.keys(preds[pid]?.picks || {}).length) return false;
-  return gwFixtures(gw).some(f => !kickedOffLive(f));
+function kickedOffLive(f){ return !!f.kickoff && new Date(f.kickoff) <= new Date(); }
+// ---- the Monkey ----
+// No pick by kick-off? The Monkey picks for you: a random-but-fixed scoreline
+// (the same every time for that player and game), marked 🐒 everywhere.
+const MONKEY_SCORES = [[1,0],[2,1],[1,1],[2,0],[0,0],[0,1],[1,2],[3,1],[2,2],[0,2],[3,0],[1,3],[4,0],[3,2],[0,3],[4,4]];
+function monkeyPick(pid, fid){
+  let h = 2166136261;
+  for (const c of String(pid) + ":" + fid){ h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); }
+  const sc = MONKEY_SCORES[(h >>> 0) % MONKEY_SCORES.length];
+  return { h: sc[0], a: sc[1], monkey: true };
 }
-function kickedOffLive(f){ return f.kickoff && new Date(f.kickoff) <= new Date(); }
+// A player's pick as it counts: their own, or the Monkey's once the game has
+// kicked off without one (only when that week's picks have loaded).
+function effPick(gw, pid, f){
+  const own = PREDS[gw]?.[pid]?.picks?.[f.id];
+  if (own && own.h !== null && own.h !== undefined) return own;
+  return CONFIG.monkey === true && PREDS[gw] && kickedOffLive(f) ? monkeyPick(pid, f.id) : null;
+}
+// ...and as it WILL count once the game's played (for "who can still win")
+function finalPick(gw, pid, f){
+  const own = PREDS[gw]?.[pid]?.picks?.[f.id];
+  if (own && own.h !== null && own.h !== undefined) return own;
+  return CONFIG.monkey === true && PREDS[gw] ? monkeyPick(pid, f.id) : null;
+}
 function gwUnlockedByAdmin(gw){
   const d = gwDeadline(gw);
   return !!GAMEWEEKS["gw"+gw]?.unlocked && !!d && new Date() >= d;
@@ -1689,16 +1704,16 @@ function scoreWeek(gw, opts){
   const rows = [];
   for (const [pid,p] of Object.entries(PLAYERS)){
     if (p.active === false || isOut(gw, pid)) continue;
-    const picks = preds[pid]?.picks || {};
-    let total=0, exact=0, correct=0, predicted=0;
+    let total=0, exact=0, correct=0, predicted=0, monkey=0;
     for (const f of fx){
-      const res = opts?.live ? fixtureResultLive(gw, f) : fixtureResult(gw, f), pk = picks[f.id];
-      if (pk && pk.h !== null && pk.h !== undefined) predicted++;
+      const res = opts?.live ? fixtureResultLive(gw, f) : fixtureResult(gw, f), pk = effPick(gw, pid, f);
+      if (pk && !pk.monkey) predicted++;
+      if (pk && pk.monkey) monkey++;
       if (!res || !pk || pk.h === null || pk.h === undefined) continue;
       if (+pk.h === res.h && +pk.a === res.a){ total += pts.exact; exact++; correct++; }
       else if (Math.sign(pk.h - pk.a) === Math.sign(res.h - res.a)){ total += pts.result; correct++; }
     }
-    rows.push({ pid, name: p.name, pts: total, exact, correct, predicted });
+    rows.push({ pid, name: p.name, pts: total, exact, correct, predicted, monkey });
   }
   rows.sort((a,b)=> b.pts-a.pts || b.exact-a.exact || b.correct-a.correct || a.name.localeCompare(b.name));
   let rank=0, prev=null;
@@ -2479,13 +2494,12 @@ function bestCaseFinals(gw, pid, rows, preds){
   const remaining = fx.filter(f => !fixtureResult(gw, f));
   const finals = {};
   for (const r of rows) finals[r.pid] = r.pts;
-  const myPicks = preds[pid]?.picks || {};
   for (const f of remaining){
-    const mp = myPicks[f.id];
+    const mp = finalPick(gw, pid, f);
     if (!mp) continue;
     for (const r of rows){
       if (r.pid === pid){ finals[r.pid] += CONFIG.exact; continue; }
-      const pk = preds[r.pid]?.picks?.[f.id];
+      const pk = finalPick(gw, r.pid, f);
       if (!pk) continue;
       if (+pk.h === +mp.h && +pk.a === +mp.a) finals[r.pid] += CONFIG.exact;
       else if (Math.sign(pk.h - pk.a) === Math.sign(mp.h - mp.a)) finals[r.pid] += CONFIG.result;
@@ -2541,7 +2555,7 @@ function winPaths(gw){
   const classesFor = f => {
     const seen = new Set(), cls = [];
     for (const r of rows){
-      const p = preds[r.pid]?.picks?.[f.id];
+      const p = finalPick(gw, r.pid, f);
       if (!p || p.h === null || p.h === undefined) continue;
       const k = (+p.h) + "-" + (+p.a);
       if (!seen.has(k)){ seen.add(k); cls.push({ type:"exact", h:+p.h, a:+p.a }); }
@@ -2567,7 +2581,7 @@ function winPaths(gw){
     let best = -1, winners = [];
     for (const r of rows){
       let t = r.pts;
-      combo.forEach((c, i) => t += gain(preds[r.pid]?.picks?.[remaining[i].id], c));
+      combo.forEach((c, i) => t += gain(finalPick(gw, r.pid, remaining[i]), c));
       if (t > best){ best = t; winners = [r.pid]; }
       else if (t === best) winners.push(r.pid);
     }
@@ -2610,7 +2624,6 @@ function maybeShowStillIn(){
   const gw = currentGw();
   if (gw === null || GAMEWEEKS["gw"+gw]?.finalized || !gwLocked(gw) || isOut(gw, MYPID)) return;
   if (!PREDS[gw]) return; // predictions still loading
-  if (lateEntryOpen(gw)) return;
   const fx = gwFixtures(gw);
   const done = fx.filter(f => fixtureResult(gw, f)).length;
   if (done < 4 || done >= fx.length) return;
@@ -2744,7 +2757,7 @@ function goalFlash(gw, f, before, after){
   const rowsAfter = scoreWeek(gw, { live:true });
   const died = [], landed = [];
   for (const r of rowsAfter){
-    const pk = preds[r.pid]?.picks?.[f.id];
+    const pk = effPick(gw, r.pid, f);
     if (!pk || pk.h === null || pk.h === undefined) continue;
     const ph = +pk.h, pa = +pk.a;
     const aliveBefore = ph >= before.h && pa >= before.a, aliveAfter = ph >= after.h && pa >= after.a;
@@ -2828,7 +2841,7 @@ function showToast(t){
 }
 function flashGoals(){
   const fl = goalFlashes();
-  if (ME && !lateEntryOpen(currentGw())) fl.forEach(showToast);
+  if (ME) fl.forEach(showToast);
 }
 
 /* ---------- badges & superlatives ---------- */
@@ -3634,10 +3647,8 @@ function lmsState(){
   const pickGw = winners ? null : (gws.find(g => !gwLocked(g)) ?? null);
   return { entrants, alive, out, brink, weeks, winners, endGw, pickGw, wipeout, pot: lmsPot(), rollover: lmsRollover(), buyIns: lmsBuyIns() };
 }
-// Late pass: the admin can let named players pick for a gameweek whose
-// deadline has passed — only teams whose game hasn't kicked off, so nobody
-// picks a result they've already seen. The pass lapses once every game in
-// that week has started.
+// Once a gameweek is under way, anyone still standing can pick (or switch to)
+// any team whose game hasn't kicked off — no pick by the last kick-off = out.
 function lmsLateGw(){
   const r = LMS.round;
   if (!r) return null;
@@ -3645,8 +3656,7 @@ function lmsLateGw(){
   return gws.length ? gws[gws.length - 1] : null;
 }
 function lmsLateOpen(gw, pid){
-  const L = LMS.round?.late;
-  return !!L && L.gw === gw && (L.pids || []).includes(pid) && gwLocked(gw) && gwFixtures(gw).some(f => !kickedOffLive(f));
+  return !!LMS.round && gw === lmsLateGw() && (LMS.round.entrants || []).includes(pid);
 }
 function lmsUsedTeams(pid, exceptGw){
   const used = {};
@@ -3660,6 +3670,8 @@ async function saveLmsPick(gw, team){
   const late = lmsLateOpen(gw, MYPID);
   if (!st || (!late && (st.pickGw !== gw || gwLocked(gw)))) return msg("Too late — that gameweek has locked.");
   if (late && kickedOffLive(lmsTeamFixture(gw, team) || {})) return msg("Too late for that one — their game's already kicked off.");
+  const cur = lmsPickOf(MYPID, gw);
+  if (late && cur !== null && cur !== team && kickedOffLive(lmsTeamFixture(gw, cur) || {})) return msg("You're locked in — your team's game has already kicked off.");
   if (!st.entrants.includes(MYPID) || st.out[MYPID]) return msg("You're not in this round.");
   if (lmsUsedTeams(MYPID, gw)[team] !== undefined) return msg("You've already used them this round.");
   if (!lmsTeamFixture(gw, team)) return msg("They don't play this week.");
@@ -3686,12 +3698,11 @@ function lmsFieldHtml(st){
     const o = st.out[pid];
     if (o && gw > o.gw) return `<td></td>`;
     let pick = st.weeks.find(w => w.gw === gw)?.res[pid];
-    if (!pick && gw === st.pickGw){
-      const t = lmsPickOf(pid, gw);
-      return `<td><span class="lc ${t === null ? "lc-none" : ""}" title="GW ${gw}: ${t === null ? "not picked yet" : "picked — hidden till the deadline"}">${t === null ? "—" : "✓"}</span></td>`;
-    }
+    const hidden = t => `<td><span class="lc ${t === null ? "lc-none" : ""}" title="GW ${gw}: ${t === null ? "not picked yet" : "picked — hidden till their game kicks off"}">${t === null ? "—" : "✓"}</span></td>`;
+    if (!pick && gw === st.pickGw) return hidden(lmsPickOf(pid, gw));
     if (!pick) return `<td></td>`;
-    if (pick.team === null && pick.outcome === "pending") return `<td><span class="lc lc-pend" title="late pass — still to pick">🔓</span></td>`;
+    if (pick.team === null && pick.outcome === "pending") return hidden(null);
+    if (pick.outcome === "pending" && pid !== MYPID && !kickedOffLive(lmsTeamFixture(gw, pick.team) || {})) return hidden(pick.team);
     const cls = pick.outcome === "win" || pick.outcome === "void" ? "lc-win" : pick.outcome === "pending" ? "lc-pend" : "lc-dead";
     return `<td><span class="lc ${cls}" title="GW ${gw}: ${pick.team === null ? "no pick" : esc(teamName(pick.team))} — ${LMS_WORD[pick.outcome]}">${pick.team === null ? "✗" : esc(teamShort(pick.team))}</span></td>`;
   };
@@ -3716,7 +3727,7 @@ function lmsNudgeHtml(){
   if (!st || !st.entrants.includes(MYPID) || st.out[MYPID] || st.winners) return "";
   const lateGw = lmsLateGw();
   if (lateGw !== null && lmsLateOpen(lateGw, MYPID) && lmsPickOf(MYPID, lateGw) === null)
-    return `<div class="banner warn" style="cursor:pointer" onclick="setTab('lms')">🔓 Last Man Standing: the admin's let you in late for GW ${lateGw} — <b>pick a team before their game kicks off ›</b></div>`;
+    return `<div class="banner warn" style="cursor:pointer" onclick="setTab('lms')">🪓 Last Man Standing: no pick for GW ${lateGw} yet — <b>pick a team whose game hasn't kicked off ›</b></div>`;
   if (st.pickGw === null || lmsPickOf(MYPID, st.pickGw) !== null) return "";
   // don't nag about next week while this week's LMS games are still to be
   // played (you may not even survive it) — only once they've all finished
@@ -3726,14 +3737,13 @@ function lmsNudgeHtml(){
   return `<div class="banner warn" style="cursor:pointer" onclick="setTab('lms')">🪓 Last Man Standing: you haven't picked a team for GW ${st.pickGw} yet — <b>pick now ›</b></div>`;
 }
 function lmsPickPanel(gw, late){
-  const mine = lmsPickOf(MYPID, gw), used = lmsUsedTeams(MYPID, gw), dl = gwDeadline(gw);
-  let html = `<div class="panel ${late ? "lmslate" : ""}"><h2>Your pick · GW ${gw}${late ? ` <span class="tag" style="color:var(--gold)">🔓 late pass</span>`
-      : dl ? ` <span class="tag">locks ${fmtKo(dl.toISOString())}</span>` : ""}</h2>
-    <p class="faint" style="margin-bottom:10px">${late ? "The admin's let you in after the deadline — you can only pick a team whose game <b>hasn't kicked off</b>. "
-      : ""}Pick one team to <b>win</b>. Draw or defeat and you're out. Each team once per round.${mine !== null ? ` You're on <b style="color:var(--gold)">${esc(teamName(mine))}</b> — tap another to switch.` : ""}</p>
+  const mine = lmsPickOf(MYPID, gw), used = lmsUsedTeams(MYPID, gw);
+  const lockedIn = mine !== null && kickedOffLive(lmsTeamFixture(gw, mine) || {});
+  let html = `<div class="panel ${late ? "lmslate" : ""}"><h2>Your pick · GW ${gw}${late ? ` <span class="tag" style="color:var(--gold)">under way</span>` : ""}</h2>
+    <p class="faint" style="margin-bottom:10px">Pick one team to <b>win</b>. Draw or defeat and you're out. Each team once per round. You can pick or switch until your team kicks off; no pick by the last kick-off and you're out.${mine !== null ? ` You're on <b style="color:var(--gold)">${esc(teamName(mine))}</b>${lockedIn ? " — locked in." : " — tap another to switch."}` : ""}</p>
     <div class="lmsgrid">`;
   for (const f of gwFixtures(gw)){
-    const gone = late && kickedOffLive(f);
+    const gone = kickedOffLive(f) || lockedIn;
     const btn = (team, other, home) => {
       const u = used[team], on = mine === team;
       return `<button class="lmsteam ${on ? "on" : ""}" ${u !== undefined || (gone && !on) ? "disabled" : ""} onclick="saveLmsPick(${gw}, ${team})">
@@ -3783,14 +3793,15 @@ function renderLms(){
     html += `<div class="banner err">💀 You're out — GW ${meOut.gw}: ${meOut.team === null ? "no pick in time" : `${esc(teamName(meOut.team))} ${LMS_WORD[meOut.outcome]}`}. Spectator mode.</div>`;
   } else if (meIn && !st.winners && (st.pickGw !== null || lmsLateGw() !== null)){
     const lateGw = lmsLateGw();
-    if (lateGw !== null && lmsLateOpen(lateGw, MYPID)) html += lmsPickPanel(lateGw, true);
+    const lm = lateGw !== null ? lmsPickOf(MYPID, lateGw) : null;
+    if (lateGw !== null && lmsLateOpen(lateGw, MYPID) && !st.brink[MYPID] && (lm === null || !kickedOffLive(lmsTeamFixture(lateGw, lm) || {}))) html += lmsPickPanel(lateGw, true);
     if (st.pickGw !== null) html += lmsPickPanel(st.pickGw, false);
   } else if (!meIn){
     html += `<div class="banner info">You're not in this round — speak to the admin if you want in next time.</div>`;
   }
   // the field: one row per player, one column per gameweek of the round
   html += `<div class="panel"><h2>The field</h2>${lmsTrapHtml(st)}${lmsFieldHtml(st)}
-    <p class="faint lf-key"><span class="lc lc-win">LEE</span> won · <span class="lc lc-pend">LIV</span> playing · <span class="lc lc-dead">CHE</span> out · <span class="lc">✓</span> picked, hidden till the deadline. Everyone out in the same week = the pot rolls over.</p></div>`;
+    <p class="faint lf-key"><span class="lc lc-win">LEE</span> won · <span class="lc lc-pend">LIV</span> playing · <span class="lc lc-dead">CHE</span> out · <span class="lc">✓</span> picked, hidden till their game kicks off. Everyone out in the same week = the pot rolls over.</p></div>`;
   html += lmsHistoryHtml();
   el.innerHTML = html;
   const fw = el.querySelector(".lf-wrap");
@@ -3824,17 +3835,14 @@ function lmsAdminHtml(roster){
     return html;
   }
   const paid = r.paid || {}, ins = new Set(r.entrants || []);
-  const lateGw = lmsLateGw(), latePids = r.late?.gw === lateGw ? (r.late.pids || []) : [];
   const nIn = ins.size, nPaid = [...ins].filter(p => paid[p]).length;
   html += `<p class="muted" style="margin:10px 0 6px">Round ${r.no || 1} · from GW ${r.startGw} · pot <b style="color:var(--gold)">${fmtMoney(lmsPot())}</b> ${kittyOn() ? "· buy-ins come out of the kitty" : `· collected ${fmtMoney(nPaid * (+LMS.buyIn || 0))} (${nPaid}/${nIn} paid)`}
     ${st?.rollover ? ` · <b style="color:var(--gold)">🔥 includes ${fmtMoney(st.rollover)} rolled over</b>` : ""}
     ${st?.wipeout ? ` · <b style="color:var(--red)">💥 everyone out GW ${st.endGw} — roll it over</b>` : st?.winners?.length ? ` · <b style="color:var(--green)">won by ${esc(st.winners.map(p => PLAYERS[p]?.name).join(" & "))} (GW ${st.endGw})</b>` : st ? ` · ${st.alive.length} standing` : ""}</p>
-    ${lateGw !== null ? `<p class="faint" style="margin:6px 0">🔓 <b style="color:var(--ink)">Late pass</b> — GW ${lateGw}'s deadline has passed. Tick anyone who forgot to let them pick now (only teams whose game hasn't kicked off; it lapses once every game has started).${latePids.length ? ` <b style="color:var(--gold)">Open for ${esc(latePids.map(p => PLAYERS[p]?.name.split(" ")[0]).join(", "))}.</b>` : ""}</p>` : ""}
-    <div class="tbl-scroll"><table><tr><th>Player</th><th class="num">In</th>${kittyOn() ? "" : `<th class="num">Paid</th>`}${lateGw !== null ? `<th class="num">Late GW${lateGw}</th>` : ""}<th>Status</th>${lmsChainRounds().length ? `<th class="num" title="Buy-ins into this pot across rollovers">Put in</th>` : ""}</tr>
+    <div class="tbl-scroll"><table><tr><th>Player</th><th class="num">In</th>${kittyOn() ? "" : `<th class="num">Paid</th>`}<th>Status</th>${lmsChainRounds().length ? `<th class="num" title="Buy-ins into this pot across rollovers">Put in</th>` : ""}</tr>
     ${roster.map(([pid,p]) => `<tr><td>${avatarImg(pid, "ava-sm")}${esc(p.name)}</td>
       <td class="num"><input type="checkbox" ${ins.has(pid) ? "checked" : ""} onchange="lmsSetIn('${pid}', this.checked)"></td>
       ${kittyOn() ? "" : `<td class="num"><input type="checkbox" ${paid[pid] ? "checked" : ""} ${ins.has(pid) ? "" : "disabled"} onchange="lmsSetPaid('${pid}', this.checked)"></td>`}
-      ${lateGw !== null ? `<td class="num"><input type="checkbox" ${latePids.includes(pid) ? "checked" : ""} ${ins.has(pid) && !st?.out[pid] && !st?.winners ? "" : "disabled"} onchange="lmsSetLate('${pid}', ${lateGw}, this.checked)">${ins.has(pid) && !st?.out[pid] && lmsPickOf(pid, lateGw) === null ? ' <span class="faint" title="no pick for this week">⚠</span>' : ""}</td>` : ""}
       <td>${!ins.has(pid) ? '<span class="faint">—</span>' : st?.winners?.includes(pid) ? "👑 winner" : st?.out[pid] ? `💀 out GW${st.out[pid].gw}` : "standing"}${ins.has(pid) && !paid[pid] && !kittyOn() ? ' <span class="ptsbadge pts-wrong">owes</span>' : ""}</td>${lmsChainRounds().length ? `<td class="num">${(() => { const pi = lmsPutIn(pid); return pi.n ? `${fmtMoney(pi.amt)} <span class="faint">· ${pi.n}×</span>` : '<span class="faint">—</span>'; })()}</td>` : ""}</tr>`).join("")}
     </table></div>
     <div class="cfgrow" style="margin-top:12px"><div class="field"><label>New round starts</label>${startSel}</div>
@@ -3855,12 +3863,6 @@ function lmsSetIn(pid, on){
   const paid = { ...(r.paid || {}) };
   if (!on) delete paid[pid];
   saveLms({ round: { ...r, entrants: [...s], paid } });
-}
-function lmsSetLate(pid, gw, on){
-  const r = LMS.round; if (!r) return;
-  const s = new Set(r.late?.gw === gw ? (r.late.pids || []) : []);
-  if (on) s.add(pid); else s.delete(pid);
-  saveLms({ round: { ...r, late: { gw, pids: [...s] } } });
 }
 function lmsSetPaid(pid, on){
   const r = LMS.round; if (!r) return;
@@ -3975,8 +3977,10 @@ function renderPredict(){
   const gw = viewGw, fx = gwFixtures(gw);
   const mine = (PREDS[gw]||{})[MYPID]?.picks || {};
   const out = isOut(gw, MYPID);
-  const late = lateEntryOpen(gw);
-  const locked = gwLocked(gw) && !late, deadline = gwDeadline(gw);
+  const fin = !!GAMEWEEKS["gw"+gw]?.finalized;
+  const started = gwLocked(gw), deadline = gwDeadline(gw);
+  const openFx = fin ? [] : fx.filter(f => !kickedOffLive(f));
+  const locked = !openFx.length; // nothing left to predict
   const myCount = Object.keys(mine).length;
   // keep half-typed scores across re-renders (e.g. someone else's save
   // refreshes the grid); ids embed fixture ids so stale values never collide.
@@ -3987,12 +3991,10 @@ function renderPredict(){
   const effPicks = {}; // what savePicks would store for the current inputs
   let html = gwNavHtml("view", gw);
   if (out) html += `<div class="banner warn">You're <b>out</b> this gameweek — predictions won't count.</div>`;
-  else if (gwUnlockedByAdmin(gw)) html += `<div class="banner warn">🔓 Admin unlocked — editable past the deadline.</div>`;
-  else if (late) html += `<div class="banner warn">⏰ <b>You missed the deadline — but you can still get in.</b> Games that have already kicked off count as <b>0–0</b> for you; predict the rest and save. Everyone else's picks stay hidden until you do.</div>`;
-  else if (locked && !myCount) html += `<div class="banner err">🔒 Deadline passed — no picks in, you've missed this week.</div>`;
+  else if (started && openFx.length && openFx.some(f => !mine[f.id])) html += `<div class="banner warn">⏰ Games are under way — you can still predict the ones that haven't kicked off. Anything you leave blank goes to the <b>🐒 Monkey</b> at kick-off.</div>`;
   // the tab follows the week: before kickoff it's for entering picks (entry
   // strip, grid, save, who's in); once locked it's for following the action
-  const phase = !locked ? "pre" : (GAMEWEEKS["gw"+gw]?.finalized || fx.every(f => fixtureResult(gw, f))) ? "done" : "live";
+  const phase = !started && !fin ? "pre" : (fin || fx.every(f => fixtureResult(gw, f))) ? "done" : "live";
   if (phase === "pre" && fx.length && !out){
     const done = Object.values(PREDS[gw] || {}).filter(p => Object.keys(p.picks || {}).length >= fx.length).length;
     const field = Object.entries(PLAYERS).filter(([pid,p]) => p.active !== false && !isOut(gw, pid)).length;
@@ -4001,7 +4003,7 @@ function renderPredict(){
     const mc = myCount >= fx.length ? "var(--green)" : myCount ? "var(--gold)" : "var(--red)";
     html += `<div class="panel pulsestrip">
       <div class="pcell"><div class="pv" style="color:${mc}">${myCount}<small> / ${fx.length}</small></div><div class="pk">${myCount >= fx.length ? "all in ✓" : "your picks"}</div></div>
-      <div class="pcell"><div class="pv" ${late ? 'style="color:var(--red)"' : ""}>${late ? "LATE" : left !== null ? fmtLeft(left) : "—"}</div><div class="pk">${late ? "started games = 0–0" : deadline ? "locks " + deadline.toLocaleDateString("en-GB",{weekday:"short"}) + " " + deadline.toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"}) : "no deadline"}</div></div>
+      <div class="pcell"><div class="pv">${left !== null ? fmtLeft(left) : "—"}</div><div class="pk">${deadline ? "first kick-off " + deadline.toLocaleDateString("en-GB",{weekday:"short"}) + " " + deadline.toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"}) : "no kick-offs yet"}</div></div>
       <div class="pcell"><div class="pv">${done}<small> / ${field}</small></div><div class="pk">mates all in</div></div>
       <div class="pcell"><div class="pv" style="color:var(--gold)">${fmtMoney(potNow)}</div><div class="pk">pot</div></div>
     </div>`;
@@ -4015,7 +4017,7 @@ function renderPredict(){
     potChip = `<span class="potchip" title="winner takes the lot — joint first splits it">💰 ${fmtMoney(pot)} pot</span>`;
   }
   // week-pulse strip: how am I doing, at a glance
-  if (fx.length && locked && !out){
+  if (fx.length && started && !out){
     const sRows = scoreWeek(gw, { live: true });
     const meRow = sRows.find(r => r.pid === MYPID);
     if (meRow && sRows.length > 1){
@@ -4039,7 +4041,7 @@ function renderPredict(){
     // player to the right (horizontal scroll). Before the deadline their
     // cells only show ✓/— (predicted or not); scores appear at the deadline.
     const preds = PREDS[gw] || {};
-    const revealed = gwLocked(gw) && !late; // admin unlock (and a late entry) keep picks hidden
+    const revealed = started || fin; // the week is under way: each game's picks show from its kick-off
     // header tally: current points under each name, medal for the top three
     // while the week is in play, skull for anyone mathematically out
     const wkRows = scoreWeek(gw, { live:true }); // provisional: in-play goals count as they stand
@@ -4069,7 +4071,7 @@ function renderPredict(){
     // column, exactly like everyone else's; the fixture cell keeps the score
     const youCol = revealed && !out;
     const lozenge = (p, eff) => {
-      let cls = "pts-none", star = false;
+      let cls = "pts-none", star = false, mk = !!p?.monkey;
       const txt = p && p.h !== null && p.h !== undefined ? `${p.h}–${p.a}` : "—";
       if (txt !== "—" && eff){
         if (+p.h===eff.h && +p.a===eff.a){ cls = "pts-exact"; star = true; }
@@ -4078,18 +4080,18 @@ function renderPredict(){
       }
       // fixed-width lozenge, centred on the row; the exact-score star
       // overlays above it without shifting the layout
-      return `<span class="pickcell">${star?'<span class="pstar">★</span>':""}<span class="ptsbadge ${cls}">${txt}</span></span>`;
+      return `<span class="pickcell" ${mk ? 'title="no pick in — the Monkey picked this"' : ""}>${mk?'<span class="pmonk">🐒</span>':""}${star?'<span class="pstar">★</span>':""}<span class="ptsbadge ${cls} ${mk?"pk-monkey":""}">${txt}</span></span>`;
     };
     html += `<div class="predgrid-wrap"><table class="predgrid stk ${youCol ? "hasyou" : ""}">
       <tr>${youCol ? `<th class="colme"></th><th class="colyou">${faceOrDead(MYPID, "ava-th", dead.has(MYPID))}You${statFor(MYPID)}</th>`
         : `<th class="colme">${faceOrDead(MYPID, "ava-th", dead.has(MYPID))}You${statFor(MYPID)}</th>`}${others.map(([pid,p])=>`<th>${faceOrDead(pid, "ava-th", dead.has(pid))}${esc(p.name.split(" ")[0])}${statFor(pid)}</th>`).join("")}</tr>`;
     const ptsCfg = GAMEWEEKS["gw"+gw]?.finalized ? (GAMEWEEKS["gw"+gw].pointsUsed || CONFIG) : CONFIG;
     for (const f of fx){
-      const pk = mine[f.id] || {};
+      const ko = kickedOffLive(f) || fin; // this game is locked
+      const pk = (ko ? effPick(gw, MYPID, f) : mine[f.id]) || {};
       const dvH = domVals["pk-"+f.id+"-h"], dvA = domVals["pk-"+f.id+"-a"];
-      const started = late && kickedOffLive(f); // late entry: already under way = 0–0
-      const vH = started ? 0 : dvH !== undefined ? dvH : (pk.h ?? ""), vA = started ? 0 : dvA !== undefined ? dvA : (pk.a ?? "");
-      if (vH !== "" && vA !== "") effPicks[f.id] = { h: Math.max(0,Math.min(15,+vH)), a: Math.max(0,Math.min(15,+vA)) };
+      const vH = !ko && dvH !== undefined ? dvH : (pk.h ?? ""), vA = !ko && dvA !== undefined ? dvA : (pk.a ?? "");
+      if (!ko && vH !== "" && vA !== "") effPicks[f.id] = { h: Math.max(0,Math.min(15,+vH)), a: Math.max(0,Math.min(15,+vA)) };
       const res = fixtureResult(gw, f);
       const lv = res ? null : liveScore(f);
       const eff = res || lv; // live scores colour picks/points provisionally
@@ -4102,10 +4104,11 @@ function renderPredict(){
       }
       // once a game kicks off the big boxes carry the REAL score (live or FT)
       // and the prediction drops to the sub-line as a coloured chip
-      const swap = !!eff && locked;
-      // once picks are locked your pick lives in the YOU lozenge, so a game
-      // that hasn't kicked off just shows empty boxes with a quiet dash
-      const tbc = youCol && !swap;
+      const swap = !!eff && ko;
+      // once the week's under way your pick lives in the YOU lozenge; a game
+      // that's kicked off without a score yet shows empty boxes with a dash,
+      // and games still to start stay editable
+      const tbc = youCol && ko && !swap;
       const bH = swap ? eff.h : tbc ? "" : vH, bA = swap ? eff.a : tbc ? "" : vA;
       const boxCls = swap ? (res ? "pk-ftbox" : "pk-livebox") : tbc ? "pk-tbc" : myCls;
       const chip = v => `<span class="ssc mypk ${myCls || "pk-none"}">${v ?? "–"}</span>`;
@@ -4115,21 +4118,20 @@ function renderPredict(){
         <td class="colme ${swap ? "tapcell" : ""}" title="${esc(teamName(f.h))} v ${esc(teamName(f.a))}" ${swap ? `onclick="showFacts(${f.id})"` : ""}>
           ${statusRow}<div class="myrow">
             <span class="tstack">${crestSm(f.h)}<b>${esc(teamShort(f.h))}</b></span>
-            <input type="number" min="0" max="15" id="pk-${f.id}-h" class="${boxCls} ${started ? "pk-auto" : ""}" value="${bH}" ${tbc ? 'placeholder="–"' : ""} ${locked||out||started?"disabled":""}>
+            <input type="number" min="0" max="15" id="pk-${f.id}-h" class="${boxCls}" value="${bH}" ${tbc ? 'placeholder="–"' : ""} ${ko||out?"disabled":""}>
             <span class="dash">–</span>
-            <input type="number" min="0" max="15" id="pk-${f.id}-a" class="${boxCls} ${started ? "pk-auto" : ""}" value="${bA}" ${tbc ? 'placeholder="–"' : ""} ${locked||out||started?"disabled":""}>
+            <input type="number" min="0" max="15" id="pk-${f.id}-a" class="${boxCls}" value="${bA}" ${tbc ? 'placeholder="–"' : ""} ${ko||out?"disabled":""}>
             <span class="tstack">${crestSm(f.a)}<b>${esc(teamShort(f.a))}</b></span>
           </div>
           ${youCol ? (swap ? "" : `<span class="ko">${fmtKo(f.kickoff)}</span>`)
             : res ? `<div class="subrow ft tapscore" onclick="showFacts(${f.id})"><span class="sub-l">Pred<span class="lbl-x">iction</span></span>${chip(pk.h)}<span class="sdash">–</span>${chip(pk.a)}<span class="sub-r">${marker}</span></div>`
             : lv ? `<div class="subrow live tapscore" onclick="showFacts(${f.id})"><span class="sub-l">Pred<span class="lbl-x">iction</span></span>${chip(pk.h)}<span class="sdash">–</span>${chip(pk.a)}<span class="sub-r">${marker}</span></div>`
-            : started ? `<span class="ko autozero">auto 0–0 · ${fixtureResult(gw, f) ? "played" : "under way"}</span>`
             : `<span class="ko">${fmtKo(f.kickoff)}</span>`}
-        </td>${youCol ? `<td class="colyou ${swap ? "tapcell" : ""}" ${swap ? `onclick="showFacts(${f.id})"` : ""}>${lozenge(mine[f.id], eff)}</td>` : ""}`;
+        </td>${youCol ? `<td class="colyou ${swap ? "tapcell" : ""}" ${swap ? `onclick="showFacts(${f.id})"` : ""}>${ko ? lozenge(effPick(gw, MYPID, f), eff) : `<span class="pk-open" title="still open — change it on the left until kick-off">✎ open</span>`}</td>` : ""}`;
       for (const [pid] of others){
         const opk = preds[pid]?.picks?.[f.id];
-        if (revealed){
-          html += `<td>${lozenge(opk, eff)}</td>`;
+        if (revealed && ko){
+          html += `<td>${lozenge(effPick(gw, pid, f), eff)}</td>`;
         } else {
           html += `<td>${opk ? '<span class="tick-ok">✓</span>' : '<span class="tick-no">—</span>'}</td>`;
         }
@@ -4137,24 +4139,24 @@ function renderPredict(){
       html += `</tr>`;
     }
     html += `</table></div>`;
-    if (!revealed && others.length) html += `<p class="faint" style="margin-top:8px">✓ = they've predicted that game (scores hidden until the deadline). Scroll sideways to see everyone — your picks stay put.</p>`;
+    if (openFx.length && others.length) html += `<p class="faint" style="margin-top:8px">✓ = they've predicted that game — scores show at kick-off. No pick by kick-off and the 🐒 Monkey picks for you.${revealed ? "" : " Scroll sideways to see everyone — your picks stay put."}</p>`;
   }
   if (fx.length && !out && !locked){
     // green "saved" state when what's typed matches what's stored, so nobody
     // keeps prodding a bright gold button after their picks are already in
     let dirty = false;
-    for (const f of fx){
+    for (const f of openFx){
       const a = effPicks[f.id], b = mine[f.id];
       if (!a !== !b || (a && b && (+a.h !== +b.h || +a.a !== +b.a))){ dirty = true; break; }
     }
-    const nEff = Object.keys(effPicks).length;
+    const nEff = Object.keys(effPicks).length, nOpen = openFx.length;
     const savedState = !dirty && nEff > 0;
-    const label = savedState ? (nEff >= fx.length ? "✓ Saved — all in" : `✓ Saved (${nEff}/${fx.length})`) : "💾 Save predictions";
+    const label = savedState ? (nEff >= nOpen ? "✓ Saved — all in" : `✓ Saved (${nEff}/${nOpen})`) : "💾 Save predictions";
     html += `<div class="savebar"><span id="save-msg" class="faint"></span><button id="save-btn" class="btn ${savedState?"btn-saved":"btn-gold"}" onclick="savePicks(${gw})">${label}</button></div>`;
   }
   html += `</div>`;
   // endgame: with 1-2 games left, spell out each contender's path to the pot
-  const wp = late ? null : winPaths(gw);
+  const wp = winPaths(gw);
   if (wp){
     html += `<div class="panel"><h2>🎯 Who can still win <span class="tag">${wp.remaining.length} game${wp.remaining.length > 1 ? "s" : ""} left</span></h2>`;
     for (const p of wp.players){
@@ -4205,23 +4207,22 @@ function whoPredictedHtml(gw){
 }
 
 async function savePicks(gw){
-  const late = lateEntryOpen(gw);
-  if (gwLocked(gw) && !late){
-    const m = $("save-msg"); if (m){ m.textContent = "Deadline passed — predictions are locked."; m.style.color = "var(--red)"; }
+  const fx = gwFixtures(gw);
+  const stored = (PREDS[gw]||{})[MYPID]?.picks || {};
+  if (GAMEWEEKS["gw"+gw]?.finalized || fx.every(kickedOffLive)){
+    const m = $("save-msg"); if (m){ m.textContent = "Every game's kicked off — predictions are locked."; m.style.color = "var(--red)"; }
     renderAll();
     return;
   }
-  const fx = gwFixtures(gw);
   const picks = {};
   for (const f of fx){
-    if (late && kickedOffLive(f)){ picks[f.id] = { h: 0, a: 0 }; continue; } // late entry: started = 0–0
-    const h = $("pk-"+f.id+"-h").value, a = $("pk-"+f.id+"-a").value;
+    if (kickedOffLive(f)){ if (stored[f.id]) picks[f.id] = stored[f.id]; continue; } // locked: keep what's there
+    const h = $("pk-"+f.id+"-h")?.value ?? "", a = $("pk-"+f.id+"-a")?.value ?? "";
     if (h === "" || a === "") continue;
     picks[f.id] = { h: Math.max(0,Math.min(15,+h)), a: Math.max(0,Math.min(15,+a)) };
   }
   // never silently overwrite saved picks with an emptier set (e.g. a save
   // pressed before the stored picks have loaded, or after clearing boxes)
-  const stored = (PREDS[gw]||{})[MYPID]?.picks || {};
   if (Object.keys(picks).length < Object.keys(stored).length){
     if (!confirm("This would save FEWER predictions than you already have in (" +
       Object.keys(picks).length + " vs " + Object.keys(stored).length + "). Overwrite your saved picks?")) return;
@@ -4232,16 +4233,11 @@ async function savePicks(gw){
       updatedAt: firebase.firestore.FieldValue.serverTimestamp()
     });
     predDirty = false;
-    if (late){ // their entry is in: lock it and show everyone's picks straight away
-      PREDS[gw] = { ...(PREDS[gw] || {}), [MYPID]: { ...((PREDS[gw] || {})[MYPID] || {}), gw, pid: MYPID, name: ME.name, picks } };
-      renderAll();
-      return;
-    }
     const m = $("save-msg"); if (m){ m.textContent = "Saved " + new Date().toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"}); m.style.color = "var(--green)"; }
-    const b = $("save-btn"), n = Object.keys(picks).length;
+    const open = fx.filter(f => !kickedOffLive(f)), b = $("save-btn"), n = open.filter(f => picks[f.id]).length;
     if (b && n > 0){
       b.className = "btn btn-saved";
-      b.textContent = n >= fx.length ? "✓ Saved — all in" : `✓ Saved (${n}/${fx.length})`;
+      b.textContent = n >= open.length ? "✓ Saved — all in" : `✓ Saved (${n}/${open.length})`;
     }
   } catch(e){
     const m = $("save-msg"); if (m){ m.textContent = "Save failed: " + e.message; m.style.color = "var(--red)"; }
@@ -4289,7 +4285,7 @@ function renderWeek(){
     const dead = deadWk.has(r.pid);
     html += `<tr class="${r.pid===MYPID?"me":""} ${r.rank===1?"pos1":r.rank===2?"pos2":""} ${dead?"deadrow":""}">
       <td class="rank">${r.rank===1?'<span class="medal">🥇</span>':r.rank===2?'<span class="medal">🥈</span>':r.rank}</td>
-      <td>${faceOrDead(r.pid, "ava-sm", dead, true)}${esc(r.name)}${dead?' <span title="mathematically out of the running">💀</span>':""}</td><td class="num"><b>${r.pts}</b></td><td class="num">${r.exact}</td><td class="num">${r.correct}</td></tr>`;
+      <td>${faceOrDead(r.pid, "ava-sm", dead, true)}${esc(r.name)}${dead?' <span title="mathematically out of the running">💀</span>':""}${r.monkey ? `<span class="mkytag" title="the Monkey picked ${r.monkey} game${r.monkey > 1 ? "s" : ""} for them">🐒×${r.monkey}</span>` : ""}</td><td class="num"><b>${r.pts}</b></td><td class="num">${r.exact}</td><td class="num">${r.correct}</td></tr>`;
   }
   if (!table.length) html += `<tr><td colspan="5" class="muted">No players in this week.</td></tr>`;
   html += `</table></div></div>`;
@@ -4305,7 +4301,7 @@ function renderWeek(){
 
   html += `<div class="panel"><h2>Fixtures &amp; picks</h2><p class="faint" style="margin-bottom:8px">Everyone's predictions are revealed once the first match of the gameweek kicks off.</p>`;
   const preds = PREDS[gw] || {};
-  const revealed = gwLocked(gw) && !lateEntryOpen(gw);
+  const revealed = gwLocked(gw);
   for (const f of fx){
     const res = fixtureResult(gw, f);
     const lv = res ? null : liveScore(f);
@@ -4552,6 +4548,7 @@ function renderAdmin(){
       <div class="field"><label>Stake per player (£)</label><input type="number" id="cfg-stake" value="${CONFIG.stake}" min="0" step="0.5"></div>
       <button class="btn btn-primary" onclick="saveConfig()">Save</button>
     </div>
+    <label class="lmstoggle" style="margin-top:8px"><input type="checkbox" id="cfg-monkey" ${CONFIG.monkey !== false ? "checked" : ""}> 🐒 The Monkey picks for anyone who hasn't predicted a game by kick-off</label>
     <div class="field" style="margin-top:10px"><label>Live score proxy URL (optional)</label>
       <input type="url" id="cfg-proxy" value="${esc(CONFIG.liveProxy||"")}" placeholder="https://your-worker.workers.dev — see the README">
     </div>
@@ -4765,8 +4762,8 @@ function adminMsg(text, cls="ok"){
 async function saveConfig(){
   const result = Math.max(0,+$("cfg-result").value||0), exact = Math.max(0,+$("cfg-exact").value||0);
   const stake = Math.max(0, round2(+$("cfg-stake").value||0));
-  const liveProxy = ($("cfg-proxy")?.value || "").trim();
-  await DB.collection("config").doc("settings").set({ result, exact, stake, liveProxy }, { merge:true });
+  const liveProxy = ($("cfg-proxy")?.value || "").trim(), monkey = $("cfg-monkey") ? $("cfg-monkey").checked : CONFIG.monkey !== false;
+  await DB.collection("config").doc("settings").set({ result, exact, stake, liveProxy, monkey }, { merge:true });
   adminMsg(`Settings saved — result ${result} pts, exact ${exact} pts, stake ${fmtMoney(stake)} per player${liveProxy?", live proxy on":""}.`);
 }
 async function setPlayer(pid, patch){

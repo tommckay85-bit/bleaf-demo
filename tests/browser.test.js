@@ -104,7 +104,7 @@ const FIREBASE_STUB = `
     };
     ME = PLAYERS.tom;
     CODES = { tom:'AAAA2222', dave:'BBBB3333', sam:'CCCC4444', gaz:'DDDD5555' };
-    CONFIG = { result:6, exact:10, stake:5 };
+    CONFIG = { result:6, exact:10, stake:5, monkey:false }; // the Monkey gets its own test further down
     GAMEWEEKS = {
       gw1: { finalized:true, monthKey:'2026-08', pointsUsed:{result:6,exact:10},
         table:[ {pid:'dave',name:'Dave',pts:34,exact:2,correct:4,predicted:5,rank:1},
@@ -336,10 +336,11 @@ const FIREBASE_STUB = `
   await page.waitForTimeout(200);
 
   // ---- entering picks: auto-advance + saved-state button ----
-  await page.evaluate(() => { GAMEWEEKS.gw3.unlocked = true; renderAll(); });
+  // (move GW3's kick-offs into the future: every game open again)
+  await page.evaluate(() => { window._ko3 = {}; FEED.fixtures.filter(f => f.gw === 3).forEach((f, i) => { window._ko3[f.id] = f.kickoff; f.kickoff = new Date(Date.now() + (i + 1) * 3600e3).toISOString(); }); renderAll(); });
   await page.waitForTimeout(200);
   const liveInputs = await page.$$('#tab-predict .predgrid input[type=number]:not([disabled])');
-  assert(liveInputs.length === 10, 'inputs re-enabled when admin-unlocked');
+  assert(liveInputs.length === 10, 'inputs editable for games that have not kicked off');
   assert(await page.$eval('#save-btn', el => el.classList.contains('btn-saved')), 'save button renders green when picks already saved');
   assert((await page.textContent('#save-btn')).includes('Saved — all in'), 'green button says all picks are in');
   await liveInputs[0].click();
@@ -373,7 +374,7 @@ const FIREBASE_STUB = `
   page.once('dialog', d => { confirmMsg = d.message(); d.dismiss(); });
   await page.evaluate(() => { document.querySelectorAll('#tab-predict .predgrid input[type=number]').forEach(i => i.value = ''); return savePicks(3); });
   assert(confirmMsg.includes('FEWER predictions'), 'saving fewer picks than stored asks for confirmation first');
-  await page.evaluate(() => { GAMEWEEKS.gw3.unlocked = false; renderAll(); });
+  await page.evaluate(() => { FEED.fixtures.filter(f => f.gw === 3).forEach(f => { f.kickoff = window._ko3[f.id]; }); renderAll(); });
   await page.waitForTimeout(200);
 
   // ---- this week tab ----
@@ -743,7 +744,7 @@ const FIREBASE_STUB = `
   assert((await page.textContent('#tab-lms .lmswin')).includes('Tom'), 'winner card when one is left');
   await page.screenshot({ path: OUT + '/shot-25-lms-won.png', fullPage: true });
 
-  // ---- last man standing: admin late pass ----
+  // ---- last man standing: week under way, pick any team until its own kick-off ----
   await page.evaluate(() => {
     FEED.fixtures.filter(f => f.gw === 3).forEach((f,i) => { f._ko2 = f.kickoff; f.kickoff = new Date(Date.now() + (i === 0 ? -3600e3 : (i + 1) * 3600e3)).toISOString(); f._h2 = f.hs; f._a2 = f.as; f.hs = null; f.as = null; f._f2 = f.finished; f.finished = false; });
     window._ov2 = GAMEWEEKS.gw3.overrides; GAMEWEEKS.gw3.overrides = {};
@@ -752,16 +753,15 @@ const FIREBASE_STUB = `
     setTab('admin');
   });
   await page.waitForTimeout(200);
-  assert((await page.textContent('#tab-admin')).includes('Late GW3'), 'admin gets a late-pass column once the deadline has passed');
-  assert((await page.$$('#tab-admin input[onchange^="lmsSetLate"]')).length >= 3, 'one late-pass tick per player');
-  await page.evaluate(() => { LMS.round.late = { gw:3, pids:['tom'] }; setTab('lms'); });
+  assert(!(await page.textContent('#tab-admin')).includes('Late GW3'), 'no late-pass admin column any more');
+  await page.evaluate(() => { setTab('lms'); });
   await page.waitForTimeout(200);
-  assert(await page.isVisible('#tab-lms .lmslate'), 'late-pass player gets a pick panel after the deadline');
+  assert(await page.isVisible('#tab-lms .lmslate'), 'a survivor with no pick gets a pick panel once the week is under way');
   const goneBtns = await page.$$eval('#tab-lms .lmslate .lmsteam:disabled', bs => bs.map(b => b.textContent).filter(t => t.includes('kicked off')).length);
   assert(goneBtns === 2, 'teams whose game has kicked off are greyed out (' + goneBtns + ')');
   await page.click('#tab-lms .lmslate .lmsteam:not(:disabled)');
   await page.waitForTimeout(200);
-  assert((await page.$$('#tab-lms .lmslate .lmsteam.on')).length === 1, 'late pick saves');
+  assert((await page.$$('#tab-lms .lmslate .lmsteam.on')).length === 1, 'mid-week pick saves');
   await page.evaluate(() => {
     FEED.fixtures.filter(f => f.gw === 3).forEach(f => { f.kickoff = f._ko2; f.hs = f._h2; f.as = f._a2; f.finished = f._f2; });
     GAMEWEEKS.gw3.overrides = window._ov2; LMS = { enabled:false, buyIn:5, round:null, history:[] }; LMS_PICKS = {}; setTab('predict');
@@ -863,7 +863,7 @@ const FIREBASE_STUB = `
   assert(ks === 2, 'the +£20 button books a top-up');
   await page.evaluate(() => { AVATARS = window._avK; KITTY = { enabled:false, startGw:null, topup:20, payLink:'', bank:{}, entries:[] }; KITTY_CLAIMS = {}; setTab('predict'); });
 
-  // ---- late entry: missed the deadline, started games = 0-0, others' picks hidden until saved ----
+  // ---- per-game locking: first game under way, the rest still open; the Monkey covers the gap ----
   await page.evaluate(() => {
     FEED.fixtures.filter(f => f.gw === 3).forEach((f,i) => { f._koE = f.kickoff; f.kickoff = new Date(Date.now() + (i === 0 ? -1800e3 : (i + 1) * 3600e3)).toISOString();
       f._hE = f.hs; f._aE = f.as; f._fE = f.finished; f.hs = i === 0 ? 1 : null; f.as = i === 0 ? 0 : null; f.finished = false; });
@@ -873,20 +873,21 @@ const FIREBASE_STUB = `
     window._dbColE = DB.collection.bind(DB);
     DB.collection = name => { const c = window._dbColE(name); if (name !== 'predictions') return c;
       return { ...c, doc: id => ({ set: async d => { window._savedE = d; } }) }; };
-    viewGw = 3; setTab('predict');
+    CONFIG.monkey = true; viewGw = 3; setTab('predict');
   });
   await page.waitForTimeout(200);
-  assert((await page.textContent('#tab-predict')).includes('You missed the deadline'), 'late entrant gets the late-entry banner');
-  const autoBoxes = await page.$$eval('#tab-predict input.pk-auto', els => els.map(e => e.value + (e.disabled ? 'd' : '')));
-  assert(autoBoxes.length === 2 && autoBoxes.every(v => v === '0d'), 'game already under way locked in at 0-0 (' + autoBoxes + ')');
-  assert((await page.$$('#tab-predict .predgrid input[type=number]:not([disabled])')).length === 8, 'the other four games are open to predict');
-  assert((await page.$$('#tab-predict .predgrid td .ptsbadge')).length === 0, "others' picks hidden until the late entry is saved");
+  assert((await page.textContent('#tab-predict')).includes('Monkey'), 'banner: blanks go to the Monkey at kick-off');
+  assert((await page.$$('#tab-predict .predgrid input[type=number]:not([disabled])')).length === 8, 'the four games not yet kicked off are open to predict');
+  assert((await page.$$('#tab-predict .predgrid td.colyou .pmonk')).length === 1, 'no pick for the started game: the Monkey picked it (🐒 on your lozenge)');
+  const revealedE = await page.$$eval('#tab-predict .predgrid tr', rows => rows.slice(1).map(r => r.querySelectorAll('td:not(.colme):not(.colyou) .ptsbadge').length));
+  assert(revealedE[0] >= 2 && revealedE.slice(1).every(n => n === 0), "others' picks show for the started game only (" + revealedE + ')');
+  assert((await page.$$('#tab-predict .predgrid td:not(.colyou) .pmonk')).length >= 1, "mates without a pick get the Monkey's pick too");
   const opens = await page.$$('#tab-predict .predgrid input[type=number]:not([disabled])');
   for (const o of opens){ await o.fill('1'); }
   await page.click('#save-btn'); await page.waitForTimeout(250);
   const savedE = await page.evaluate(() => window._savedE);
-  assert(savedE && savedE.picks[301].h === 0 && savedE.picks[301].a === 0 && Object.keys(savedE.picks).length === 5, 'late save stores 0-0 for the started game plus the new picks');
-  assert((await page.$$('#tab-predict .predgrid td .ptsbadge')).length > 0, "once saved, everyone's picks are revealed");
+  assert(savedE && !savedE.picks[301] && Object.keys(savedE.picks).length === 4, 'save stores the four open games, nothing for the locked one (' + JSON.stringify(savedE && Object.keys(savedE.picks)) + ')');
+  await page.screenshot({ path: OUT + '/shot-32-per-game-lock.png', fullPage: true });
   await page.evaluate(() => {
     DB.collection = window._dbColE;
     FEED.fixtures.filter(f => f.gw === 3).forEach(f => { f.kickoff = f._koE; f.hs = f._hE; f.as = f._aE; f.finished = f._fE; });
