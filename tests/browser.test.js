@@ -825,6 +825,44 @@ const FIREBASE_STUB = `
   assert((await page.textContent('#tab-lms .trapcap')).length > 5, 'trapdoor caption says who fell');
   await page.evaluate(() => { AVATARS = window._avA; LMS = { enabled:false, buyIn:5, round:null, history:[] }; LMS_PICKS = {}; setTab('predict'); });
 
+  // ---- the kitty: balances, IOU stamps, top-up sheet, "I've paid" -> admin confirm ----
+  await page.evaluate(() => {
+    const anyHead = Object.values(AVATARS)[0];
+    window._avK = AVATARS; AVATARS = { ...AVATARS, tom: AVATARS.tom || anyHead, dave: AVATARS.dave || anyHead };
+    KITTY = { enabled:true, startGw:1, topup:20, payLink:'https://settleup.starlingbank.com/test', bank:{ name:'T McKay', sort:'60-83-71', acc:'12345678' },
+      entries:[ { id:'e1', pid:'tom', amt:100, kind:'topup', at:Date.now() - 864e5 }, { id:'e2', pid:'dave', amt:-100, kind:'adjust', note:'test', at:Date.now() } ] };
+    KITTY_CLAIMS = {};
+    window._kSaves = []; saveKitty = async patch => { window._kSaves.push(patch); KITTY = { ...KITTY, ...patch }; renderAll(); };
+    setTab('board');
+  });
+  await page.waitForTimeout(150);
+  assert(await page.isVisible('#kitty-pill'), 'kitty: balance pill in the header');
+  assert((await page.textContent('#kitty-pill')).includes('£'), 'kitty pill shows money');
+  const kBoardTxt = await page.textContent('#tab-board');
+  assert(kBoardTxt.includes('The kitty') && !kBoardTxt.includes('current period'), 'board shows the kitty instead of the running pot');
+  assert((await page.$$('#tab-board .iou')).length >= 1, 'dave (in the red) has the IOU stamp');
+  await page.click('#kitty-pill'); await page.waitForTimeout(150);
+  assert(await page.isVisible('#kitty-overlay'), 'tapping the pill opens the kitty');
+  const kTxt = await page.textContent('#kitty-card');
+  assert(kTxt.includes('Top up £20') && kTxt.includes('60-83-71') && kTxt.includes('LEFUCK TOM'), 'top-up link, bank details and reference shown');
+  await page.screenshot({ path: OUT + '/shot-30-kitty-sheet.png' });
+  await page.click('#kitty-card button:has-text("I\'ve paid")'); await page.waitForTimeout(150);
+  assert((await page.textContent('#kitty-card')).includes('waiting for the admin'), "I've paid shows as waiting");
+  await page.click('#kitty-card button:has-text("Close")');
+  await page.evaluate(() => { setTab('admin'); const d = document.querySelector('details[data-key=kitty]'); if (d) d.open = true; });
+  await page.waitForTimeout(150);
+  assert(!!(await page.$('details[data-key=kitty]')), 'admin has a Kitty section');
+  assert((await page.textContent('details[data-key=kitty] summary')).includes('held'), 'kitty summary shows money held');
+  await page.screenshot({ path: OUT + '/shot-31-kitty-admin.png', fullPage: true });
+  await page.click('details[data-key=kitty] .kclaim .btn-gold'); await page.waitForTimeout(150);
+  let ks = await page.evaluate(() => ({ n: window._kSaves.length, last: window._kSaves.at(-1)?.entries?.at(-1), claims: Object.keys(KITTY_CLAIMS).length }));
+  assert(ks.n === 1 && ks.last.amt === 20 && ks.last.kind === 'topup' && ks.claims === 0, 'confirming the claim books a £20 top-up (' + JSON.stringify(ks) + ')');
+  await page.evaluate(() => { const d = document.querySelector('details[data-key=kitty]'); if (d) d.open = true; });
+  await page.click('details[data-key=kitty] .kitty-tbl .btn-gold'); await page.waitForTimeout(150);
+  ks = await page.evaluate(() => window._kSaves.length);
+  assert(ks === 2, 'the +£20 button books a top-up');
+  await page.evaluate(() => { AVATARS = window._avK; KITTY = { enabled:false, startGw:null, topup:20, payLink:'', bank:{}, entries:[] }; KITTY_CLAIMS = {}; setTab('predict'); });
+
   // ---- late entry: missed the deadline, started games = 0-0, others' picks hidden until saved ----
   await page.evaluate(() => {
     FEED.fixtures.filter(f => f.gw === 3).forEach((f,i) => { f._koE = f.kickoff; f.kickoff = new Date(Date.now() + (i === 0 ? -1800e3 : (i + 1) * 3600e3)).toISOString();
