@@ -721,7 +721,7 @@ code{background:var(--bg2);border:1px solid var(--line);border-radius:4px;paddin
 .ktot{display:flex;flex-wrap:wrap;gap:6px 16px;margin:8px 0 12px;font-size:13px;color:var(--ink-dim)}
 .ktot b{color:var(--ink)}
 .kitty-tbl td .btn{padding:4px 8px;font-size:12px}
-.pcard{max-width:440px;width:100%;text-align:left;max-height:90vh;overflow:auto;padding:20px 18px}
+.pccard{max-width:440px;width:100%;text-align:left;max-height:90vh;overflow:auto;padding:20px 18px}
 .pc-top{text-align:center;margin-bottom:12px}
 .pc-top .ava-pc{height:120px;max-width:150px;object-fit:contain;filter:drop-shadow(0 6px 14px rgba(0,0,0,.6))}
 .pc-top .pc-blank{font-size:76px;line-height:120px}
@@ -744,6 +744,32 @@ code{background:var(--bg2);border:1px solid var(--line);border-radius:4px;paddin
 #tab-board tr.tap{cursor:pointer}
 #tab-board tr.tap:active td{background:rgba(255,255,255,.04)}
 .who-left #who-name{cursor:pointer}
+.recap{position:fixed;inset:0;z-index:60;background:radial-gradient(ellipse at 50% 18%,#1b2944,#06080e 72%);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:54px 18px 34px;text-align:center;user-select:none;-webkit-user-select:none;overflow:auto}
+.recap.hidden{display:none}
+.rc-bars{position:absolute;top:12px;left:12px;right:12px;display:flex;gap:4px}
+.rc-bars i{flex:1;height:3px;background:rgba(255,255,255,.18);border-radius:2px;overflow:hidden}
+.rc-bars i b{display:block;height:100%;width:0;background:#fff}
+.rc-bars i.done b{width:100%}
+.rc-bars i.on b{animation:rcbar var(--d,6s) linear forwards}
+@keyframes rcbar{to{width:100%}}
+.rc-x{position:absolute;top:22px;right:12px;font-size:20px;line-height:1;color:#fff;background:rgba(255,255,255,.08);border:0;border-radius:50%;width:34px;height:34px;cursor:pointer}
+.rc-slide{max-width:440px;width:100%;animation:rcin .35s ease}
+@keyframes rcin{from{opacity:0;transform:translateY(16px)}}
+.rc-lbl{font:800 13px "Inter",sans-serif;letter-spacing:.16em;color:var(--steel);text-transform:uppercase}
+.rc-big{font:900 34px/1.1 "Inter",sans-serif;margin-top:8px}
+.rc-big.gold{color:var(--gold)}.rc-big.red{color:#ff8a9c}
+.rc-sub{color:var(--ink-dim);margin-top:6px;font-size:15px}
+.rc-msg{margin-top:14px;font-size:15px;line-height:1.45}
+.rc-face{margin:16px auto 6px}
+.rc-hint{position:absolute;bottom:10px;left:0;right:0;font-size:11px;color:var(--ink-faint)}
+.rc-tbl{width:100%;margin-top:14px;border-collapse:collapse;font-size:14px;text-align:left}
+.rc-tbl td{padding:6px 4px;border-bottom:1px solid var(--line)}
+.rc-tbl td.n{text-align:right;font-weight:800}
+.rc-tbl tr.me td{color:var(--gold)}
+.rc-stat{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:16px}
+.rc-stat div{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px 4px}
+.rc-stat b{display:block;font:900 24px "Inter",sans-serif}
+.rc-stat span{font-size:10.5px;color:var(--ink-dim);text-transform:uppercase;letter-spacing:.06em}
 </style>
 </head>
 <body>
@@ -2161,7 +2187,7 @@ function crownFace(elId, pids){
 // Head-to-head: whoever finishes above the other more often lands the punches.
 const FIGHTS_SEEN = new Set();
 // Last Man trapdoor: who fell through in the latest settled week.
-function lmsTrapHtml(st){
+function lmsTrapHtml(st, opts){
   const r = LMS.round;
   if (!r || !st || st.entrants.length < 2) return "";
   const done = st.weeks.filter(w => w.done);
@@ -2171,8 +2197,8 @@ function lmsTrapHtml(st){
   if (!standing.length) return "";
   const champ = st.winners && st.winners.length === 1 ? st.winners[0] : null;
   const key = `lefuck_trap_${r.id}_${last ? last.gw : 0}`;
-  const play = last && (fell.length || champ) && !seenTimes(key);
-  if (play) bumpSeen(key);
+  const play = last && (fell.length || champ) && (opts?.force || !seenTimes(key));
+  if (play && !opts?.force) bumpSeen(key);
   const guy = pid => {
     const f = fell.includes(pid);
     const cls = f ? "fall" + (play ? "" : " gone") : pid === champ ? "stay champ" : "stay";
@@ -2503,6 +2529,96 @@ function maybeShowRoast(){
     losers.length === 1 ? losers[0].pid : null);
   flushFace("roast-face", losers.map(l => l.pid));
   showAfter(["win-overlay"], "roast-overlay");
+}
+
+/* ---------- Monday Recap: the weekend as one tap-through story ---------- */
+// Shown once per device the first time you open the app after a week is
+// finalised (replaces the separate winner and loser pop-ups). Tap right for
+// the next slide, left to go back; it moves on by itself too.
+let recapChecked = false, RECAP = null;
+function recapSlides(gw){
+  const g = GAMEWEEKS["gw"+gw];
+  if (!g?.finalized || !g.table?.length) return [];
+  const t = g.table, slides = [];
+  const fn = r => esc(r.pid === MYPID ? "You" : (PLAYERS[r.pid]?.name || r.name));
+  const winners = g.winners?.length ? g.winners : t.filter(r => r.rank === 1);
+  const meWon = winners.some(w => w.pid === MYPID);
+  const amt = winners[0] && g.payouts?.[winners[0].pid] != null ? ` · takes ${fmtMoney(g.payouts[winners[0].pid])}${winners.length > 1 ? " each" : ""}` : "";
+  slides.push({ html: `<div class="rc-lbl">Gameweek ${gw} · full time</div><div id="rc-win" class="roast-spoon rc-face"></div>
+      <div class="rc-big gold">${winners.map(fn).join(" & ")}</div><div class="rc-sub">${winners.length > 1 ? "joint champions" : "champion"} · ${winners[0]?.pts ?? 0} pts${amt}</div>
+      ${meWon ? `<p class="rc-msg">${esc(pickMsg("winner", WINNER_MSGS, gw, { name: ME.name, pts: winners[0].pts, amount: amt ? fmtMoney(g.payouts[MYPID] || 0) : "the pot" }, MYPID))}</p>` : ""}`,
+    after: () => { crownFace("rc-win", winners.map(w => w.pid)); if (meWon) celebrate(5000); } });
+  const max = Math.max(...t.map(r => r.rank || 1));
+  if (max > 1){
+    const losers = t.filter(r => r.rank === max), names = losers.map(l => l.name).join(" & ");
+    slides.push({ html: `<div class="rc-lbl">🥄 Wooden spoon</div><div id="rc-spoon" class="roast-spoon rc-face"></div>
+        <div class="rc-big red">${losers.map(fn).join(" & ")}</div><div class="rc-sub">${losers[0].pts} pts${losers.some(l => l.pid === MYPID) ? " — yes, you" : ""}</div>
+        <p class="rc-msg">${esc(pickMsg("loser", ROASTS, gw, { name: names, pts: losers[0].pts }, losers.length === 1 ? losers[0].pid : null))}</p>`,
+      after: () => flushFace("rc-spoon", losers.map(l => l.pid)) });
+  }
+  if (typeof monkeySlide === "function"){ const m = monkeySlide(gw); if (m) slides.push(m); }
+  if (lmsCardData(gw)) slides.push({ html: `<div class="rc-lbl">🪓 Last Man Standing · GW ${gw}</div><div style="margin-top:14px">${lmsTrapHtml(lmsState(), { force: true })}</div>`, d: 7 });
+  const me = t.find(r => r.pid === MYPID);
+  if (me){
+    const won = +(g.payouts?.[MYPID] || 0), stake = +(g.stakeUsed || 0);
+    const money = kittyOn() ? `Kitty ${won - stake >= 0 ? "+" : "−"}${fmtMoney(Math.abs(won - stake))} → ${fmtSigned(kittyBal(MYPID))}` : won ? `You won ${fmtMoney(won)}` : stake ? `${fmtMoney(stake)} donated to the pot` : "";
+    slides.push({ html: `<div class="rc-lbl">Your week</div><div class="rc-big">${ordinal(me.rank)} <span style="font-size:20px;color:var(--ink-dim)">of ${t.length}</span></div>
+        <div class="rc-stat"><div><b>${me.pts}</b><span>points</span></div><div><b>${me.exact || 0}</b><span>exact</span></div><div><b>${me.correct || 0}</b><span>results</span></div></div>
+        ${me.monkey ? `<p class="rc-msg">🐒 The Monkey picked ${me.monkey} game${me.monkey > 1 ? "s" : ""} for you. ${me.rank === 1 ? "Thank the Monkey." : "Maybe let it do them all."}</p>` : ""}
+        ${money ? `<p class="rc-msg">${money}</p>` : ""}` });
+  }
+  slides.push({ html: `<div class="rc-lbl">The table · GW ${gw}</div><table class="rc-tbl">${t.map(r => `<tr class="${r.pid === MYPID ? "me" : ""}"><td>${r.rank === 1 ? "🥇" : r.rank === 2 ? "🥈" : r.rank === max && max > 1 ? "🥄" : r.rank}</td><td>${avatarImg(r.pid, "ava-sm")}${fn(r)}</td><td class="n">${r.pts}</td></tr>`).join("")}</table>
+      <div class="nagbtns" style="justify-content:center;margin-top:16px"><button class="btn btn-gold" onclick="closeRecap();shareResultVideo(${gw})">🎬 Share video</button><button class="btn" onclick="shareResult(${gw}, this)">📤 Share picture</button></div>`, d: 12 });
+  return slides;
+}
+function openRecap(gw){
+  const slides = recapSlides(gw);
+  if (!slides.length) return;
+  if (!$("recap")) document.body.insertAdjacentHTML("beforeend", `<div id="recap" class="recap hidden"></div>`);
+  RECAP = { gw, slides, i: 0, timer: null };
+  const el = $("recap");
+  el.onclick = e => {
+    if (e.target.closest("button, a, .animtap, select, input")) return;
+    recapGo(e.clientX < window.innerWidth / 3 ? -1 : 1);
+  };
+  el.classList.remove("hidden");
+  recapShow();
+}
+function recapShow(){
+  const R = RECAP, el = $("recap");
+  if (!R || !el) return;
+  clearTimeout(R.timer);
+  const sl = R.slides[R.i], d = sl.d || 6;
+  el.innerHTML = `<div class="rc-bars">${R.slides.map((x, k) => `<i class="${k < R.i ? "done" : k === R.i ? "on" : ""}" style="--d:${d}s"><b></b></i>`).join("")}</div>
+    <button class="rc-x" onclick="closeRecap()" title="Close">✕</button>
+    <div class="rc-slide">${sl.html}</div><div class="rc-hint">tap for next · left side to go back</div>`;
+  if (sl.after) sl.after();
+  if (R.i < R.slides.length - 1) R.timer = setTimeout(() => recapGo(1), d * 1000);
+}
+function recapGo(dir){
+  const R = RECAP;
+  if (!R) return;
+  const n = R.i + dir;
+  if (n < 0) return;
+  if (n >= R.slides.length) return closeRecap();
+  R.i = n; recapShow();
+}
+function closeRecap(){
+  if (RECAP) clearTimeout(RECAP.timer);
+  RECAP = null;
+  $("recap")?.classList.add("hidden");
+}
+function maybeShowRecap(){
+  if (recapChecked || !ME) return;
+  const w = finalisedWeeks();
+  if (!w.length) return;
+  recapChecked = true;
+  const g = w[w.length - 1];
+  const key = "lefuck_recap_" + MYPID + "_gw" + g.gw;
+  if (seenTimes(key)) return;
+  bumpSeen(key);
+  CARD_GW = g.gw;
+  openRecap(g.gw);
 }
 
 /* ---------- still in it? (mid-gameweek verdict) ---------- */
@@ -3079,7 +3195,7 @@ function playerCardHtml(pid){
 function openPlayer(pid){
   if (!PLAYERS[pid] && !nameOfAny(pid)) return;
   if (!$("pc-overlay")) document.body.insertAdjacentHTML("beforeend",
-    `<div id="pc-overlay" class="roast-overlay hidden" onclick="closePlayer()"><div class="roast-card pcard" id="pc-card" onclick="event.stopPropagation()"></div></div>`);
+    `<div id="pc-overlay" class="roast-overlay hidden" onclick="closePlayer()"><div class="roast-card pccard" id="pc-card" onclick="event.stopPropagation()"></div></div>`);
   $("pc-card").innerHTML = playerCardHtml(pid);
   $("pc-card").scrollTop = 0;
   $("pc-overlay").classList.remove("hidden");
@@ -3975,8 +4091,7 @@ function renderChrome(){
   if (viewGw !== null && !PREDS[viewGw]) watchPreds(viewGw);
   const rb = document.querySelector(".signout-right");
   if (rb && !rb.querySelector(".hint")) rb.insertAdjacentHTML("beforeend", hintHtml("refresh", "Tap ↻ (or pull down) for the latest scores", "hint-bubble"));
-  maybeShowWinner();
-  maybeShowRoast();
+  maybeShowRecap();
   maybeShowStillIn();
 }
 // Quick entry: typing a digit hops to the next score box; focusing a filled
@@ -4334,7 +4449,7 @@ function weekParts(gw){
     const maxRank = Math.max(...(gwDoc.table||[]).map(x=>x.rank||1));
     const spoons = (gwDoc.table||[]).filter(x=>x.rank===maxRank && maxRank>1);
     if (spoons.length) html += `<div class="banner err">🥄 Wooden spoon: <b>${esc(spoons.map(s=>s.name).join(" & "))}</b> — ${spoons[0].pts} pts. Shameful scenes.</div>`;
-    html += `<div class="sharerow"><button class="btn btn-gold" onclick="shareResultVideo(${gw})">🎬 Share video</button><button class="btn" onclick="shareResult(${gw}, this)">📤 Share picture</button><span class="faint">For the group chat — winner, table, pot and the roast. The video's got the crown drop and the flush${lmsCardData(gw) ? ", then the Last Man trapdoor" : ""}.</span></div>`;
+    html += `<div class="sharerow"><button class="btn" onclick="openRecap(${gw})">▶ Recap</button><button class="btn btn-gold" onclick="shareResultVideo(${gw})">🎬 Share video</button><button class="btn" onclick="shareResult(${gw}, this)">📤 Share picture</button><span class="faint">For the group chat — winner, table, pot and the roast. The video's got the crown drop and the flush${lmsCardData(gw) ? ", then the Last Man trapdoor" : ""}.</span></div>`;
     const sl = weekSuperlatives(gw);
     if (sl.length) sups = `<div class="panel"><h2>🏅 Superlatives</h2>${sl.map(x => `<div class="supline"><span class="supe">${x.e}</span><b>${esc(x.t)}</b> — ${esc(x.txt)}</div>`).join("")}</div>`;
     setTimeout(() => prepCard(gw), 0); // pre-draw so the share sheet opens straight from the tap

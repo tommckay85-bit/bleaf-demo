@@ -129,18 +129,24 @@ const FIREBASE_STUB = `
   });
   await page.waitForTimeout(300);
   assert(await page.isVisible('#view-app'), 'main app visible');
-  // winner celebration first: Tom won GW2
-  assert(await page.isVisible('#win-overlay'), 'winner celebration shows for the champ');
-  assert((await page.textContent('#win-msg')).includes('Tom'), 'winner message names the champ');
-  assert(!!(await page.$('.fx-canvas')), 'confetti canvas running');
+  // the Monday Recap: one tap-through story for the latest finalised week (GW2)
+  assert(await page.isVisible('#recap'), 'recap opens for the latest finalised week');
+  assert(!(await page.isVisible('#win-overlay')) && !(await page.isVisible('#roast-overlay')), 'no separate winner/loser pop-ups any more');
+  assert((await page.textContent('#recap')).includes('You'), 'slide 1: the champ (you, Tom)');
+  assert((await page.innerHTML('#rc-win')).length >= 1, 'slide 1: the winner face (crown drop when they have a head)');
+  assert(!!(await page.$('.fx-canvas')), 'confetti for the champ');
+  assert((await page.$$('#recap .rc-bars i')).length >= 3, 'story progress bars');
   await page.screenshot({ path: OUT + '/shot-12-champion.png' });
-  await page.click('#win-overlay .btn');
-  await page.waitForTimeout(900);
-  // roast modal queued next: Gaz is bottom of the latest finalised week (GW2)
-  assert(await page.isVisible('#roast-overlay'), 'loser roast queued after celebration');
-  assert((await page.textContent('#roast-name')).includes('Gaz'), 'roast names the loser');
-  await page.click('#roast-overlay .btn'); await page.waitForTimeout(100);
-  assert(!(await page.isVisible('#roast-overlay')), 'roast dismisses');
+  await page.mouse.click(1000, 600); await page.waitForTimeout(200);
+  assert((await page.textContent('#recap')).includes('Wooden spoon') && (await page.textContent('#recap')).includes('Gaz'), 'tap: slide 2 flushes the wooden spoon');
+  await page.mouse.click(100, 600); await page.waitForTimeout(200);
+  assert((await page.textContent('#recap')).includes('champion'), 'tap the left side to go back');
+  for (let k = 0; k < 8 && await page.isVisible('#recap'); k++){ await page.mouse.click(1000, 600); await page.waitForTimeout(120); if ((await page.textContent('#recap')).includes('The table')) break; }
+  assert((await page.textContent('#recap')).includes('The table') && !!(await page.$('#recap button:has-text("Share video")')), 'last slide: the table + share buttons');
+  await page.click('#recap .rc-x'); await page.waitForTimeout(100);
+  assert(!(await page.isVisible('#recap')), 'recap closes');
+  await page.evaluate(() => { recapChecked = false; maybeShowRecap(); });
+  assert(!(await page.isVisible('#recap')), 'recap only plays once per week on this device');
 
   // ---- predictions tab ----
   const predictTxt = await page.textContent('#tab-predict');
@@ -525,7 +531,7 @@ const FIREBASE_STUB = `
   assert(!(await page.isVisible('#face-overlay')), 'upload closes on save');
   assert((await page.$$('#tab-admin .pcard .ava-btn')).length === 1, 'player card shows the saved head');
   // the head lands on the roast card (Gaz bottom of GW2)
-  await page.evaluate(() => { try { localStorage.clear(); localStorage.setItem('lefuck_admin_open', JSON.stringify(ADMIN_ORDER)); } catch(e){} roastChecked = false; winnerChecked = true; maybeShowRoast(); });
+  await page.evaluate(() => { try { localStorage.clear(); localStorage.setItem('lefuck_admin_open', JSON.stringify(ADMIN_ORDER)); } catch(e){} recapChecked = true; roastChecked = false; winnerChecked = true; maybeShowRoast(); });
   await page.waitForTimeout(300);
   assert(await page.isVisible('#roast-overlay'), 'roast card shows');
   assert((await page.$$('#roast-face img.bigface.ring-red')).length === 1, 'roast card shows the loser\'s head with a red glow');
@@ -639,7 +645,7 @@ const FIREBASE_STUB = `
   await page.click('[data-tab=predict]'); await page.waitForTimeout(250);
   const wkFinal = await page.textContent('#tab-predict');
   assert(wkFinal.includes('Superlatives') && wkFinal.includes('Lone genius'), 'superlatives panel on the finalised week');
-  await page.click('#tab-predict .sharerow .btn:not(.btn-gold)');
+  await page.click('#tab-predict .sharerow button:has-text("Share picture")');
   await page.waitForTimeout(800);
   assert(await page.isVisible('#card-overlay'), 'share falls back to an image preview where the share sheet is unavailable');
   const cardDims = await page.$eval('#card-img', i => [i.naturalWidth, i.naturalHeight]);
