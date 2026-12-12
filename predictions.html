@@ -789,6 +789,7 @@ tr.ghostrow td{opacity:.6;font-style:normal;border-top:1px dashed var(--line)}
 @keyframes tomfly{from{transform:translate(var(--dx),var(--dy)) scale(1.6) rotate(-200deg);opacity:.9}to{transform:translate(0,0) scale(1) rotate(0)}}
 .tomsplat{position:fixed;z-index:70;width:64px;height:54px;background:url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 34'%3E%3Cpath fill='%23e8213f' d='M20 3c3 4 9 1 10 6s7 3 6 8-4 6-2 10-6 5-9 3-5 4-9 2-8-1-8-5-6-6-3-10 3-6 2-10 6-4 8-3 8-1z'/%3E%3Ccircle cx='6' cy='29' r='2' fill='%23e8213f'/%3E%3Ccircle cx='35' cy='4' r='1.6' fill='%23e8213f'/%3E%3Cpath fill='%23ff6b7d' d='M14 12c2-2 5-2 6 0-2 0-4 1-6 0z'/%3E%3C/svg%3E") center/contain no-repeat;pointer-events:none;animation:tomsplat .9s ease-out forwards}
 @keyframes tomsplat{0%{transform:scale(.2);opacity:1}30%{transform:scale(1.15)}100%{transform:scale(1.05);opacity:0}}
+.calrow{display:flex;flex-wrap:wrap;align-items:center;gap:10px;justify-content:center;margin:4px 0 14px}
 </style>
 </head>
 <body>
@@ -1884,6 +1885,104 @@ async function setNickname(pid){
     applyNicknames(); renderChrome(); renderAll();
     if (!$("pc-overlay")?.classList.contains("hidden")) openPlayer(pid);
   } catch(e){ alert(e.code === "permission-denied" ? "Couldn't save — the database isn't set up for nicknames yet (admin: add the nicknames rules block)." : "Couldn't save: " + e.message); }
+}
+
+/* ---------- deadlines in your phone's calendar ---------- */
+// "Add to calendar" downloads every upcoming gameweek's first kick-off with
+// reminders a day and two hours before. "Subscribe" points at the file the
+// fixtures bot publishes (data/deadlines.ics), which follows any changes.
+function icsStamp(d){ return d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, ""); }
+function deadlinesIcs(){
+  const url = location.origin + location.pathname, now = icsStamp(new Date());
+  const ev = allGws().map(gw => ({ gw, d: gwDeadline(gw) })).filter(x => x.d && x.d > new Date());
+  const L = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//LEFUCK//deadlines//EN", "CALSCALE:GREGORIAN", "X-WR-CALNAME:LEFUCK deadlines"];
+  for (const { gw, d } of ev){
+    L.push("BEGIN:VEVENT", `UID:lefuck-gw${gw}@lefuck`, `DTSTAMP:${now}`, `DTSTART:${icsStamp(d)}`, `DTEND:${icsStamp(new Date(d.getTime() + 30 * 60000))}`,
+      `SUMMARY:⚽ LEFUCK GW ${gw} — first kick-off`,
+      `DESCRIPTION:Get your picks in (and your Last Man pick). Anything left blank goes to the Monkey. ${url}`, `URL:${url}`,
+      "BEGIN:VALARM", "ACTION:DISPLAY", "TRIGGER:-PT24H", `DESCRIPTION:LEFUCK GW ${gw} picks due tomorrow`, "END:VALARM",
+      "BEGIN:VALARM", "ACTION:DISPLAY", "TRIGGER:-PT2H", `DESCRIPTION:LEFUCK GW ${gw} kicks off in 2 hours — picks in?`, "END:VALARM",
+      "END:VEVENT");
+  }
+  L.push("END:VCALENDAR");
+  return L.join("\r\n") + "\r\n";
+}
+function downloadDeadlines(){
+  const blob = new Blob([deadlinesIcs()], { type: "text/calendar" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = "lefuck-deadlines.ics";
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+function calendarLinksHtml(){
+  const sub = "webcal://" + location.host + location.pathname.replace(/[^/]*$/, "") + "data/deadlines.ics";
+  return `<button class="btn" onclick="downloadDeadlines()">📅 Deadlines in my calendar</button> <a class="faint" href="${esc(sub)}" style="font-size:12px">or subscribe (keeps itself up to date)</a>`;
+}
+
+/* ---------- WANTED poster: the nag as something people actually share ---------- */
+async function drawWantedPoster(gw){
+  const st = stragglers(gw);
+  if (!st) return null;
+  const ids = [...new Set([...st.list, ...st.lms].map(r => r.pid))];
+  if (!ids.length) return null;
+  const W = 1080, H = 1350, F = "Georgia,'Times New Roman',serif";
+  const c = document.createElement("canvas"); c.width = W; c.height = H;
+  const x = c.getContext("2d");
+  // aged paper
+  const bg = x.createRadialGradient(W/2, H/2, 200, W/2, H/2, 900);
+  bg.addColorStop(0, "#f3dfb0"); bg.addColorStop(1, "#c9a468");
+  x.fillStyle = bg; x.fillRect(0, 0, W, H);
+  x.strokeStyle = "#5a3b17"; x.lineWidth = 14; x.strokeRect(30, 30, W - 60, H - 60);
+  x.lineWidth = 3; x.strokeRect(52, 52, W - 104, H - 104);
+  for (let k = 0; k < 160; k++){ x.fillStyle = `rgba(90,59,23,${(k % 7) / 90})`; x.beginPath(); x.arc((k * 337) % W, (k * 911) % H, 2 + (k % 9), 0, 7); x.fill(); }
+  x.fillStyle = "#3b240c"; x.textAlign = "center";
+  x.font = `900 190px ${F}`; x.fillText("WANTED", W/2, 250);
+  x.font = `700 44px ${F}`; x.fillText("FOR FAILURE TO PREDICT", W/2, 320);
+  x.font = `italic 34px ${F}`; x.fillText(`Gameweek ${gw} · locks ${fmtKo(st.deadline.toISOString())}`, W/2, 372);
+  const n = Math.min(ids.length, 6), cols = n <= 1 ? 1 : n <= 4 ? 2 : 3, rows = Math.ceil(n / cols);
+  const cw = Math.min(420, (W - 200) / cols), ch = Math.min(rows === 1 ? 520 : 330, (H - 640) / rows);
+  const top = 420 + ((H - 640) - rows * ch) / 2;
+  for (let i = 0; i < n; i++){
+    const pid = ids[i], r = Math.floor(i / cols), cc = i % cols, inRow = Math.min(cols, n - r * cols);
+    const cx = W/2 + (cc - (inRow - 1) / 2) * cw, y0 = top + r * ch;
+    const img = await loadImg(AVATARS[pid]);
+    const hh = ch - 70;
+    x.save();
+    x.fillStyle = "rgba(90,59,23,.12)"; x.fillRect(cx - cw/2 + 14, y0, cw - 28, hh);
+    x.strokeStyle = "#5a3b17"; x.lineWidth = 4; x.strokeRect(cx - cw/2 + 14, y0, cw - 28, hh);
+    if (img){
+      x.filter = "sepia(1) contrast(1.15) brightness(.95)";
+      const w = Math.min((hh - 20) * img.width / img.height, cw - 50), h = w * img.height / img.width;
+      x.drawImage(img, cx - w/2, y0 + hh - h - 8, w, h);
+      x.filter = "none";
+    } else { x.font = `${Math.round(hh * .6)}px ${F}`; x.textBaseline = "middle"; x.fillText("🤠", cx, y0 + hh / 2); x.textBaseline = "alphabetic"; }
+    x.restore();
+    x.fillStyle = "#3b240c"; x.font = `900 ${n > 4 ? 40 : 48}px ${F}`;
+    x.fillText((PLAYERS[pid]?.name || "?").split(" ")[0].toUpperCase(), cx, y0 + hh + 50);
+  }
+  x.fillStyle = "#3b240c"; x.font = `900 72px ${F}`;
+  x.fillText(`REWARD ${fmtMoney(gwStake(gw) || 5)}`, W/2, H - 180);
+  x.font = `italic 34px ${F}`;
+  x.fillText("Last seen NOT predicting. Approach with caution.", W/2, H - 125);
+  x.font = `30px ${F}`;
+  x.fillText("No picks by kick-off and the 🐒 Monkey picks for you.", W/2, H - 82);
+  return c;
+}
+async function shareWanted(gw, btn){
+  const label = btn?.textContent;
+  if (btn) btn.textContent = "…";
+  try {
+    const c = await drawWantedPoster(gw);
+    if (!c) return;
+    const blob = await new Promise(r => c.toBlob(r, "image/png"));
+    const file = blob && typeof File === "function" ? new File([blob], `lefuck-wanted-gw${gw}.png`, { type: "image/png" }) : null;
+    if (file && navigator.canShare && navigator.canShare({ files: [file] })){
+      try { await navigator.share({ files: [file], text: `🤠 WANTED — GW ${gw} picks` }); return; }
+      catch(e){ if (e.name === "AbortError") return; }
+    }
+    showCardPreview(gw, { url: c.toDataURL("image/png"), file });
+    const dl = $("card-dl"); if (dl) dl.download = `lefuck-wanted-gw${gw}.png`;
+  } finally { if (btn) btn.textContent = label; }
 }
 
 /* ---------- throw a tomato ---------- */
@@ -3020,7 +3119,7 @@ function nagBannerHtml(gw){
     ${s.lms.length ? `<div class="naglbl">🪓 Last Man pick</div><div class="nagnames">${chips(s.lms)}</div>` : ""}
     ${s.topup.length ? `<div class="naglbl">💸 Top up the kitty</div><div class="nagnames">${chips(s.topup)}</div>` : ""}
     ${meLate ? `<div class="nagme-line">…and one of them is you. Practise what you preach.</div>` : ""}
-    <div class="nagbtns"><button class="btn" onclick="copyNag(${gw}, this)">📋 Copy nag</button><a class="btn" href="${esc(wa)}" target="_blank" rel="noopener">💬 Send to WhatsApp</a></div></div>`;
+    <div class="nagbtns">${s.list.length || s.lms.length ? `<button class="btn btn-gold" onclick="shareWanted(${gw}, this)">🤠 Wanted poster</button>` : ""}<button class="btn" onclick="copyNag(${gw}, this)">📋 Copy nag</button><a class="btn" href="${esc(wa)}" target="_blank" rel="noopener">💬 Send to WhatsApp</a></div></div>`;
 }
 // tick the countdown without re-rendering the grid (which could eat typing)
 setInterval(() => {
@@ -3345,7 +3444,7 @@ function playerCardHtml(pid){
   if (nl) html += `<div class="pc-sec">${nl}</div>`;
   if (!you && headToHead(MYPID, pid).weeks) html += `<div class="pc-sec"><h3>⚔️ You v ${esc((p.name || "").split(" ")[0])}</h3>${h2hFightHtml(pid)}</div>`;
   html += `<div class="pc-btns">${canNickname(pid) ? `<button class="btn btn-gold" onclick="setNickname('${esc(pid)}')">✍️ Rename ${esc(realName(pid).split(" ")[0])} for the week</button>` : ""}${you && kittyOn() ? `<button class="btn btn-gold" onclick="closePlayer();openKitty()">💰 My kitty</button>` : ""}
-    ${you ? `<button class="btn" onclick="AUTH.signOut()">Sign out</button>` : ""}<button class="btn" onclick="closePlayer()">Close</button></div>`;
+    ${you ? `<button class="btn" onclick="downloadDeadlines()">📅 Deadlines</button><button class="btn" onclick="AUTH.signOut()">Sign out</button>` : ""}<button class="btn" onclick="closePlayer()">Close</button></div>`;
   return html;
 }
 function openPlayer(pid){
@@ -4495,7 +4594,10 @@ function renderPredict(){
     const nEff = Object.keys(effPicks).length, nOpen = openFx.length;
     const savedState = !dirty && nEff > 0;
     const label = savedState ? (nEff >= nOpen ? "✓ Saved — all in" : `✓ Saved (${nEff}/${nOpen})`) : "💾 Save predictions";
-    html += `<div class="savebar"><span id="save-msg" class="faint"></span><button id="save-btn" class="btn ${savedState?"btn-saved":"btn-gold"}" onclick="savePicks(${gw})">${label}</button></div>`;
+    const gws = allGws(), next = gws[gws.indexOf(gw) + 1];
+    const ahead = savedState && nEff >= nOpen && next !== undefined && gwFixtures(next).length && !gwLocked(next)
+      ? `<button class="btn" onclick="stepGw('view', 1)" title="Fixtures are out — get ahead">Do GW ${next} too →</button>` : "";
+    html += `<div class="savebar"><span id="save-msg" class="faint"></span>${ahead}<button id="save-btn" class="btn ${savedState?"btn-saved":"btn-gold"}" onclick="savePicks(${gw})">${label}</button></div>`;
   }
   html += `</div>`;
   // endgame: with 1-2 games left, spell out each contender's path to the pot
@@ -4512,7 +4614,7 @@ function renderPredict(){
     html += `<p class="faint" style="margin-top:6px">Anyone not listed can't win this week.</p></div>`;
   }
   if (wk) html += wk.tail;
-  if (phase === "pre") html += whoPredictedHtml(gw);
+  if (phase === "pre"){ html += whoPredictedHtml(gw); html += `<div class="calrow">${calendarLinksHtml()}</div>`; }
   el.innerHTML = html;
   if (wk) wireRace(gw);
   // the You column pins right after the fixture column, whatever its width

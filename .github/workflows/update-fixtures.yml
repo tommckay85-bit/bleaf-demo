@@ -88,7 +88,27 @@ jobs:
                         | map(select((.h|length) + (.a|length) > 0)))
               } | if (.stats | length) == 0 then del(.stats) else . end))
             }' > data/fixtures.json
-            jq -e '.fixtures | length > 0' data/fixtures.json > /dev/null
+            jq -e '.fixtures | length > 0' data/fixtures.json > /dev/null && build_calendar
+          }
+
+          # data/deadlines.ics: each gameweek's first kick-off with reminders a
+          # day and two hours before — the app's "subscribe" calendar link.
+          build_calendar() {
+            url="https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/predictions.html"
+            jq -r --arg url "$url" --arg now "$(date -u +%Y%m%dT%H%M%SZ)" '
+              def ics: fromdateiso8601 | strftime("%Y%m%dT%H%M%SZ");
+              [ .fixtures[] | select(.gw != null and .kickoff != null) ] | group_by(.gw)
+              | map({ gw: .[0].gw, ko: (map(.kickoff) | min) }) as $g
+              | "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//LEFUCK//deadlines//EN", "CALSCALE:GREGORIAN",
+                "X-WR-CALNAME:LEFUCK deadlines", "REFRESH-INTERVAL;VALUE=DURATION:PT6H",
+                ( $g[] | "BEGIN:VEVENT", "UID:lefuck-gw\(.gw)@lefuck", "DTSTAMP:\($now)",
+                  "DTSTART:\(.ko | ics)", "DTEND:\((.ko | fromdateiso8601) + 1800 | strftime("%Y%m%dT%H%M%SZ"))",
+                  "SUMMARY:⚽ LEFUCK GW \(.gw) — first kick-off",
+                  "DESCRIPTION:Get your picks in. Anything left blank goes to the Monkey. \($url)", "URL:\($url)",
+                  "BEGIN:VALARM", "ACTION:DISPLAY", "TRIGGER:-PT24H", "DESCRIPTION:LEFUCK picks due tomorrow", "END:VALARM",
+                  "BEGIN:VALARM", "ACTION:DISPLAY", "TRIGGER:-PT2H", "DESCRIPTION:LEFUCK kicks off in 2 hours", "END:VALARM",
+                  "END:VEVENT" ),
+                "END:VCALENDAR"' data/fixtures.json | sed 's/$/\r/' > data/deadlines.ics
           }
 
           # Append score changes (vs the committed feed) to data/history-gwN.json —

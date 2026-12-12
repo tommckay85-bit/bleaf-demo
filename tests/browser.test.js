@@ -613,6 +613,11 @@ const FIREBASE_STUB = `
   const waHref = await page.$eval('#tab-predict .banner.nag a', a => a.href);
   assert(waHref.startsWith('https://wa.me/?text=') && decodeURIComponent(waHref).includes('Still to predict'), 'WhatsApp link carries the nag');
   await page.screenshot({ path: OUT + '/shot-13-nag.png' });
+  const posterOk = await page.evaluate(async () => { const c = await drawWantedPoster(3); return c ? [c.width, c.height, c.toDataURL('image/png').length] : null; });
+  assert(posterOk && posterOk[0] === 1080 && posterOk[2] > 50000, 'WANTED poster draws (' + posterOk + ')');
+  await page.evaluate(async () => { const c = await drawWantedPoster(3); window._poster = c.toDataURL('image/png'); });
+  fs.writeFileSync(OUT + '/shot-34-wanted.png', Buffer.from((await page.evaluate(() => window._poster)).split(',')[1], 'base64'));
+  assert(!!(await page.$('#tab-predict .calrow button')), 'deadlines-in-my-calendar button before the week starts');
   await page.evaluate(() => {
     FEED.fixtures.filter(f => f.gw === 3).forEach(f => { f.kickoff = f._ko; f.hs = f._hs; f.as = f._as; f.finished = f._fin; });
     GAMEWEEKS.gw3.overrides = window._ov; renderAll();

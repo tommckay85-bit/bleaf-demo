@@ -339,6 +339,10 @@ const nag = run('nagText(3, stragglers(3))');
 assert.ok(nag.includes('GW 3') && nag.includes('Still to predict: Dave, Gaz, Sam.'), 'nag names the stragglers: ' + nag);
 assert.ok(!/\((nothing|\d+\/\d+)\)/.test(nag) && /locks in [45]h/.test(nag), 'no (nothing)/(1/5) counts in the nag: ' + nag);
 assert.ok(run('nagBannerHtml(3)').includes('Copy nag'), 'banner renders with copy button');
+assert.ok(run('nagBannerHtml(3)').includes('Wanted poster'), 'banner offers the WANTED poster');
+const ics = run('deadlinesIcs()');
+assert.ok(ics.startsWith('BEGIN:VCALENDAR') && ics.includes('UID:lefuck-gw3@lefuck') && ics.includes('TRIGGER:-PT2H') && ics.includes('\r\n'), 'calendar file has the upcoming deadline with reminders');
+assert.ok(!ics.includes('UID:lefuck-gw1@lefuck'), 'past deadlines left out of the calendar');
 assert.ok(!/\d\/5/.test(run('nagBannerHtml(3)')), 'banner shows names only, no pick counts');
 // Last Man survivors without a pick for this gameweek are on the nag too
 run(`LMS = { enabled:true, buyIn:5, history:[], round:{ id:'rNag', no:1, startGw:3, entrants:['tom','sam'], paid:{} } };
