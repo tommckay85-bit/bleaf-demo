@@ -607,6 +607,15 @@ run(`CONFIG = { result:6, exact:10, monkey:false }; AVATARS = {}; GAMEWEEKS = {}
 assert.strictEqual(run('monkeySlide(2)'), null, 'Monkey off: no Monkey slide');
 console.log('COSTUME / NICKNAME / MONKEY-GHOST TESTS PASSED');
 
+// --- tomatoes ---
+run(`MYPID = 'tom'; TOMS = { gw3_tom:{ gw:3, pid:'tom', hits:{ sam_301:true, sam_302:true } }, gw3_gaz:{ gw:3, pid:'gaz', hits:{ sam_301:true } }, gw2_gaz:{ gw:2, pid:'gaz', hits:{ sam_201:true } } }`);
+assert.strictEqual(run(`tomCount(3, 'sam', 301)`), 2, 'two throwers hit the same pick');
+assert.strictEqual(run(`tomTotal(3, 'sam')`), 3, 'three tomatoes on sam this week (other weeks not counted)');
+assert.strictEqual(run(`tomThrown(3, 'sam', 302)`), true, 'remembers what you have thrown');
+assert.strictEqual(run(`tomThrown(3, 'sam', 303)`), false);
+run(`TOMS = {}`);
+console.log('TOMATO TESTS PASSED');
+
 // --- race chart: when does each player get knocked out (explosion timing) ---
 // GW3: 301 LIV v ARS, 302 NEW v CHE, 303 MCI v MUN, 304 EVE v TOT, 305 WHU v AVL
 run(`GAMEWEEKS = {}; MYPID = 'tom';

@@ -901,6 +901,14 @@ const FIREBASE_STUB = `
   const savedE = await page.evaluate(() => window._savedE);
   assert(savedE && !savedE.picks[301] && Object.keys(savedE.picks).length === 4, 'save stores the four open games, nothing for the locked one (' + JSON.stringify(savedE && Object.keys(savedE.picks)) + ')');
   await page.screenshot({ path: OUT + '/shot-32-per-game-lock.png', fullPage: true });
+  // tomatoes: tap a mate's revealed pick
+  await page.click('#tab-predict .predgrid tr:nth-child(2) td.tomcell'); await page.waitForTimeout(900);
+  assert((await page.$$('#tab-predict .predgrid .ptom')).length === 1, 'tomato count lands on the pick');
+  assert((await page.$$('#tab-predict .predgrid th .hsplat')).length === 1, 'and a splat on their head');
+  await page.click('#tab-predict .predgrid tr:nth-child(2) td.tomcell'); await page.waitForTimeout(300);
+  assert(await page.evaluate(() => Object.keys(TOMS[`gw3_${MYPID}`].hits).length) === 1, 'one tomato per pick per thrower');
+  await page.screenshot({ path: OUT + '/shot-33-tomato.png' });
+  await page.evaluate(() => { TOMS = {}; document.querySelectorAll('#toasts').forEach(t => t.remove()); });
   await page.evaluate(() => {
     DB.collection = window._dbColE;
     FEED.fixtures.filter(f => f.gw === 3).forEach(f => { f.kickoff = f._koE; f.hs = f._hE; f.as = f._aE; f.finished = f._fE; });

@@ -780,6 +780,15 @@ tr.ghostrow td{opacity:.6;font-style:normal;border-top:1px dashed var(--line)}
 .rc-stat div{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px 4px}
 .rc-stat b{display:block;font:900 24px "Inter",sans-serif}
 .rc-stat span{font-size:10.5px;color:var(--ink-dim);text-transform:uppercase;letter-spacing:.06em}
+.tomcell{cursor:pointer;position:relative}
+.ptom{position:absolute;right:-12px;bottom:-9px;font:800 10px/1 "Inter",sans-serif;color:#ffb3bd;background:rgba(40,6,12,.85);border:1px solid #e8213f;border-radius:8px;padding:1px 4px;pointer-events:none;white-space:nowrap}
+.ptom.mine{border-color:var(--gold)}
+.hsplat{position:absolute;top:2px;left:50%;width:26px;height:22px;transform:translateX(-20%) rotate(-10deg);background:url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 34'%3E%3Cpath fill='%23e8213f' d='M20 3c3 4 9 1 10 6s7 3 6 8-4 6-2 10-6 5-9 3-5 4-9 2-8-1-8-5-6-6-3-10 3-6 2-10 6-4 8-3 8-1z'/%3E%3Ccircle cx='6' cy='29' r='2' fill='%23e8213f'/%3E%3Ccircle cx='35' cy='4' r='1.6' fill='%23e8213f'/%3E%3Cpath fill='%23ff6b7d' d='M14 12c2-2 5-2 6 0-2 0-4 1-6 0z'/%3E%3C/svg%3E") center/contain no-repeat;pointer-events:none;opacity:.92}
+.htom{font-size:10px;color:#ffb3bd}
+.tomfly{position:fixed;z-index:70;font-size:28px;pointer-events:none;animation:tomfly .5s cubic-bezier(.3,.7,.4,1) forwards}
+@keyframes tomfly{from{transform:translate(var(--dx),var(--dy)) scale(1.6) rotate(-200deg);opacity:.9}to{transform:translate(0,0) scale(1) rotate(0)}}
+.tomsplat{position:fixed;z-index:70;width:64px;height:54px;background:url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 34'%3E%3Cpath fill='%23e8213f' d='M20 3c3 4 9 1 10 6s7 3 6 8-4 6-2 10-6 5-9 3-5 4-9 2-8-1-8-5-6-6-3-10 3-6 2-10 6-4 8-3 8-1z'/%3E%3Ccircle cx='6' cy='29' r='2' fill='%23e8213f'/%3E%3Ccircle cx='35' cy='4' r='1.6' fill='%23e8213f'/%3E%3Cpath fill='%23ff6b7d' d='M14 12c2-2 5-2 6 0-2 0-4 1-6 0z'/%3E%3C/svg%3E") center/contain no-repeat;pointer-events:none;animation:tomsplat .9s ease-out forwards}
+@keyframes tomsplat{0%{transform:scale(.2);opacity:1}30%{transform:scale(1.15)}100%{transform:scale(1.05);opacity:0}}
 </style>
 </head>
 <body>
@@ -1003,6 +1012,7 @@ let KITTY = { enabled: false, startGw: null, topup: 20, payLink: "", bank: {}, e
 let KITTY_CLAIMS = {};   // pid -> { pid, amt, at } "I've paid" waiting for the admin
 let KITTY_BAL = null;    // pid -> balance, refreshed on every render
 let NICKS = {};          // gwN -> { gw, by, names: { pid: nickname } }
+let TOMS = {};           // gwN_thrower -> { gw, pid, hits: { "target_fixture": true } }
 let PLAYERS = {};                             // pid -> player doc
 let CODES = {};                               // pid -> code (admins only)
 let GAMEWEEKS = {};                           // "gw5" -> gameweek doc
@@ -1160,6 +1170,10 @@ function startSubscriptions(){
     applyNicknames();
     if (ME){ renderChrome(); renderAll(); }
   }, err => console.warn("nicknames not readable (add the nicknames rules block)", err));
+  DB.collection("tomatoes").onSnapshot(snap => {
+    TOMS = {}; snap.forEach(d => TOMS[d.id] = d.data());
+    if (ME && curTab === "predict") renderAll();
+  }, err => console.warn("tomatoes not readable (add the tomatoes rules block)", err));
   DB.collection("kittyClaims").onSnapshot(snap => {
     KITTY_CLAIMS = {}; snap.forEach(d => KITTY_CLAIMS[d.id] = d.data());
     if (ME) renderAll();
@@ -1870,6 +1884,49 @@ async function setNickname(pid){
     applyNicknames(); renderChrome(); renderAll();
     if (!$("pc-overlay")?.classList.contains("hidden")) openPlayer(pid);
   } catch(e){ alert(e.code === "permission-denied" ? "Couldn't save — the database isn't set up for nicknames yet (admin: add the nicknames rules block)." : "Couldn't save: " + e.message); }
+}
+
+/* ---------- throw a tomato ---------- */
+// Tap a mate's pick once its game has kicked off to lob a tomato at it — one
+// per pick per thrower. Counts show on the pick, splats on their head.
+function tomCount(gw, target, fid){
+  let n = 0;
+  for (const d of Object.values(TOMS)) if (+d.gw === +gw && d.hits?.[target + "_" + fid]) n++;
+  return n;
+}
+function tomTotal(gw, target){
+  let n = 0;
+  for (const d of Object.values(TOMS)) if (+d.gw === +gw) for (const k of Object.keys(d.hits || {})) if (k.startsWith(target + "_")) n++;
+  return n;
+}
+function tomThrown(gw, target, fid){ return !!TOMS[`gw${gw}_${MYPID}`]?.hits?.[target + "_" + fid]; }
+function tomAnim(el){
+  if (!el) return;
+  const r = el.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+  const t = document.createElement("div");
+  t.className = "tomfly"; t.textContent = "🍅";
+  t.style.left = (cx - 16) + "px"; t.style.top = (cy - 18) + "px";
+  t.style.setProperty("--dx", (window.innerWidth / 2 - cx) + "px"); t.style.setProperty("--dy", (window.innerHeight - cy) + "px");
+  document.body.appendChild(t);
+  setTimeout(() => {
+    t.remove();
+    const sp = document.createElement("div");
+    sp.className = "tomsplat"; sp.style.left = (cx - 32) + "px"; sp.style.top = (cy - 27) + "px";
+    document.body.appendChild(sp);
+    setTimeout(() => sp.remove(), 950);
+  }, 480);
+}
+async function throwTomato(gw, target, fid, el){
+  if (target === MYPID || !PLAYERS[target]) return;
+  const f = gwFixtures(gw).find(x => x.id === fid);
+  if (!f || !kickedOffLive(f)) return;
+  if (tomThrown(gw, target, fid)) return showToast({ fid: 0, title: "🍅 Already splatted", lines: [`You've hit ${(PLAYERS[target].name || "").split(" ")[0]}'s pick on that one.`] });
+  tomAnim(el);
+  const id = `gw${gw}_${MYPID}`, hits = { ...(TOMS[id]?.hits || {}), [target + "_" + fid]: true };
+  TOMS[id] = { gw, pid: MYPID, hits };
+  setTimeout(() => renderAll(), 600);
+  try { await DB.collection("tomatoes").doc(id).set({ gw, pid: MYPID, hits }); }
+  catch(e){ console.warn("tomato not saved", e); }
 }
 
 /* ---------- the Monkey as a ghost player ---------- */
@@ -4341,19 +4398,21 @@ function renderPredict(){
     // table has separated — otherwise everyone ties on rank 1 and all get gold
     const separated = wkRows.some(r => r.rank > 1);
     const showMedals = separated && (inPlay || !!GAMEWEEKS["gw"+gw]?.finalized);
+    const splat = pid => revealed && tomTotal(gw, pid) ? `<span class="hsplat" title="${tomTotal(gw, pid)} tomatoes this week"></span>` : "";
     const statFor = pid => {
       if (!anyRes || !revealed) return "";
       const r = wkRows.find(x => x.pid === pid);
       if (!r) return "";
       const mark = dead.has(pid) ? "💀"
         : showMedals ? (r.rank===1 ? "🥇" : r.rank===2 ? "🥈" : r.rank===3 ? "🥉" : "") : "";
-      return `<div class="hstat ${dead.has(pid)?"hdead":""}">${r.pts} ${mark}</div>`;
+      const tt = tomTotal(gw, pid);
+      return `<div class="hstat ${dead.has(pid)?"hdead":""}">${r.pts} ${mark}${tt ? ` <span class="htom">🍅${tt}</span>` : ""}</div>`;
     };
     if (phase !== "pre" && fx.some(f => fixtureResultLive(gw, f))) html += hintHtml("scores", "Tap any score for scorers, cards &amp; the clock");
     // once picks are revealed your own pick is a lozenge in its own pinned
     // column, exactly like everyone else's; the fixture cell keeps the score
     const youCol = revealed && !out;
-    const lozenge = (p, eff) => {
+    const lozenge = (p, eff, tn, mine) => {
       let cls = "pts-none", star = false, mk = !!p?.monkey;
       const txt = p && p.h !== null && p.h !== undefined ? `${p.h}–${p.a}` : "—";
       if (txt !== "—" && eff){
@@ -4363,11 +4422,11 @@ function renderPredict(){
       }
       // fixed-width lozenge, centred on the row; the exact-score star
       // overlays above it without shifting the layout
-      return `<span class="pickcell" ${mk ? 'title="no pick in — the Monkey picked this"' : ""}>${mk?'<span class="pmonk">🐒</span>':""}${star?'<span class="pstar">★</span>':""}<span class="ptsbadge ${cls} ${mk?"pk-monkey":""}">${txt}</span></span>`;
+      return `<span class="pickcell" ${mk ? 'title="no pick in — the Monkey picked this"' : ""}>${mk?'<span class="pmonk">🐒</span>':""}${star?'<span class="pstar">★</span>':""}<span class="ptsbadge ${cls} ${mk?"pk-monkey":""}">${txt}</span>${tn ? `<span class="ptom ${mine ? "mine" : ""}">🍅${tn}</span>` : ""}</span>`;
     };
     html += `<div class="predgrid-wrap"><table class="predgrid stk ${youCol ? "hasyou" : ""}">
-      <tr>${youCol ? `<th class="colme"></th><th class="colyou">${faceOrDead(MYPID, "ava-th", dead.has(MYPID))}You${statFor(MYPID)}</th>`
-        : `<th class="colme">${faceOrDead(MYPID, "ava-th", dead.has(MYPID))}You${statFor(MYPID)}</th>`}${others.map(([pid,p])=>`<th>${faceOrDead(pid, "ava-th", dead.has(pid))}${esc(p.name.split(" ")[0])}${statFor(pid)}</th>`).join("")}</tr>`;
+      <tr>${youCol ? `<th class="colme"></th><th class="colyou">${faceOrDead(MYPID, "ava-th", dead.has(MYPID))}${splat(MYPID)}You${statFor(MYPID)}</th>`
+        : `<th class="colme">${faceOrDead(MYPID, "ava-th", dead.has(MYPID))}You${statFor(MYPID)}</th>`}${others.map(([pid,p])=>`<th>${faceOrDead(pid, "ava-th", dead.has(pid))}${splat(pid)}${esc(p.name.split(" ")[0])}${statFor(pid)}</th>`).join("")}</tr>`;
     const ptsCfg = GAMEWEEKS["gw"+gw]?.finalized ? (GAMEWEEKS["gw"+gw].pointsUsed || CONFIG) : CONFIG;
     for (const f of fx){
       const ko = kickedOffLive(f) || fin; // this game is locked
@@ -4410,11 +4469,11 @@ function renderPredict(){
             : res ? `<div class="subrow ft tapscore" onclick="showFacts(${f.id})"><span class="sub-l">Pred<span class="lbl-x">iction</span></span>${chip(pk.h)}<span class="sdash">–</span>${chip(pk.a)}<span class="sub-r">${marker}</span></div>`
             : lv ? `<div class="subrow live tapscore" onclick="showFacts(${f.id})"><span class="sub-l">Pred<span class="lbl-x">iction</span></span>${chip(pk.h)}<span class="sdash">–</span>${chip(pk.a)}<span class="sub-r">${marker}</span></div>`
             : `<span class="ko">${fmtKo(f.kickoff)}</span>`}
-        </td>${youCol ? `<td class="colyou ${swap ? "tapcell" : ""}" ${swap ? `onclick="showFacts(${f.id})"` : ""}>${ko ? lozenge(effPick(gw, MYPID, f), eff) : `<span class="pk-open" title="still open — change it on the left until kick-off">✎ open</span>`}</td>` : ""}`;
+        </td>${youCol ? `<td class="colyou ${swap ? "tapcell" : ""}" ${swap ? `onclick="showFacts(${f.id})"` : ""}>${ko ? lozenge(effPick(gw, MYPID, f), eff, tomCount(gw, MYPID, f.id)) : `<span class="pk-open" title="still open — change it on the left until kick-off">✎ open</span>`}</td>` : ""}`;
       for (const [pid] of others){
         const opk = preds[pid]?.picks?.[f.id];
         if (revealed && ko){
-          html += `<td>${lozenge(effPick(gw, pid, f), eff)}</td>`;
+          html += `<td class="tomcell" onclick="throwTomato(${gw}, '${esc(pid)}', ${f.id}, this)" title="tap to throw a tomato at this pick">${lozenge(effPick(gw, pid, f), eff, tomCount(gw, pid, f.id), tomThrown(gw, pid, f.id))}</td>`;
         } else {
           html += `<td>${opk ? '<span class="tick-ok">✓</span>' : '<span class="tick-no">—</span>'}</td>`;
         }
@@ -4423,6 +4482,7 @@ function renderPredict(){
     }
     html += `</table></div>`;
     if (openFx.length && others.length) html += `<p class="faint" style="margin-top:8px">✓ = they've predicted that game — scores show at kick-off. No pick by kick-off and the 🐒 Monkey picks for you.${revealed ? "" : " Scroll sideways to see everyone — your picks stay put."}</p>`;
+    if (revealed && others.length) html += `<p class="faint" style="margin-top:${openFx.length ? 2 : 8}px">🍅 Tap a mate's pick to throw a tomato at it.</p>`;
   }
   if (fx.length && !out && !locked){
     // green "saved" state when what's typed matches what's stored, so nobody
