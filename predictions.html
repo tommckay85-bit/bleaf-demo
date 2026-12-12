@@ -784,8 +784,7 @@ code{background:var(--bg2);border:1px solid var(--line);border-radius:4px;paddin
     <div class="signout-right"><button class="btn btn-sm" onclick="hardRefresh(this)" title="Refresh the app">↻</button> <button class="btn btn-sm" onclick="AUTH.signOut()">Sign out</button></div>
   </div>
   <div class="tabs" id="tabs">
-    <button data-tab="predict" class="on" onclick="setTab('predict')">Predictions</button>
-    <button data-tab="week" onclick="setTab('week')">This Week</button>
+    <button data-tab="predict" class="on" onclick="setTab('predict')">Gameweek</button>
     <button data-tab="board" onclick="setTab('board')">Leaderboard</button>
     <button data-tab="lms" class="hidden" onclick="setTab('lms')">Last Man</button>
     <button data-tab="admin" class="hidden" onclick="setTab('admin')">Admin</button>
@@ -793,7 +792,6 @@ code{background:var(--bg2);border:1px solid var(--line);border-radius:4px;paddin
   <div class="wrap">
     <div id="feed-banner"></div>
     <div id="tab-predict"></div>
-    <div id="tab-week" class="hidden"></div>
     <div id="tab-board" class="hidden"></div>
     <div id="tab-lms" class="hidden"></div>
     <div id="tab-admin" class="hidden"></div>
@@ -1145,7 +1143,7 @@ async function refreshFeed(force){
       // keep an open match-facts popup and the race chart live too
       const fo = $("facts-overlay");
       if (factsFid && fo && !fo.classList.contains("hidden")) showFacts(factsFid);
-      if (curTab === "week" && viewGw !== null) loadHistory(viewGw, true);
+      if (curTab === "predict" && viewGw !== null && gwLocked(viewGw)) loadHistory(viewGw, true);
       // the GitHub feed can be behind the fast lane — re-overlay proxy data
       if (CONFIG.liveProxy && Date.now() - lastProxyAt < 60 * 1000) refreshLiveProxy();
     }
@@ -3934,9 +3932,10 @@ $("tab-predict").addEventListener("focusin", e => {
 });
 
 function setTab(t){
+  if (t === "week") t = "predict"; // the old This Week tab lives in Gameweek now
   curTab = t;
   document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab===t));
-  for (const x of ["predict","week","board","lms","admin"]) $("tab-"+x).classList.toggle("hidden", x!==t);
+  for (const x of ["predict","board","lms","admin"]) $("tab-"+x).classList.toggle("hidden", x!==t);
   renderAll();
 }
 function stepGw(el, delta){
@@ -3964,7 +3963,6 @@ function renderAll(){
   if ($("kitty-overlay") && !$("kitty-overlay").classList.contains("hidden")) renderKittyCard();
   maybeShowStillIn();
   if (curTab==="predict") renderPredict();
-  if (curTab==="week") renderWeek();
   if (curTab==="board") renderBoard();
   if (curTab==="lms") renderLms();
   if (curTab==="admin" && ME.admin) renderAdmin();
@@ -3995,6 +3993,8 @@ function renderPredict(){
   // the tab follows the week: before kickoff it's for entering picks (entry
   // strip, grid, save, who's in); once locked it's for following the action
   const phase = !started && !fin ? "pre" : (fin || fx.every(f => fixtureResult(gw, f))) ? "done" : "live";
+  const wk = phase === "pre" || !fx.length ? null : weekParts(gw);
+  if (wk) html += wk.head;
   if (phase === "pre" && fx.length && !out){
     const done = Object.values(PREDS[gw] || {}).filter(p => Object.keys(p.picks || {}).length >= fx.length).length;
     const field = Object.entries(PLAYERS).filter(([pid,p]) => p.active !== false && !isOut(gw, pid)).length;
@@ -4168,8 +4168,10 @@ function renderPredict(){
     }
     html += `<p class="faint" style="margin-top:6px">Anyone not listed can't win this week.</p></div>`;
   }
+  if (wk) html += wk.tail;
   if (phase === "pre") html += whoPredictedHtml(gw);
   el.innerHTML = html;
+  if (wk) wireRace(gw);
   // the You column pins right after the fixture column, whatever its width
   const fc = el.querySelector(".predgrid.hasyou td.colme");
   if (fc){ const w = fc.getBoundingClientRect().width; el.querySelectorAll(".predgrid .colyou").forEach(c => c.style.left = w + "px"); }
@@ -4244,14 +4246,12 @@ async function savePicks(gw){
   }
 }
 
-/* ---------- TAB: this week ---------- */
-function renderWeek(){
-  const el = $("tab-week");
-  if (viewGw === null){ el.innerHTML = `<div class="panel"><p class="muted">No fixtures loaded yet.</p></div>`; return; }
-  const gw = viewGw, fx = gwFixtures(gw), gwDoc = GAMEWEEKS["gw"+gw];
+/* ---------- the week's result, table and race (shown in the Gameweek tab once it's under way) ---------- */
+function weekParts(gw){
+  const fx = gwFixtures(gw), gwDoc = GAMEWEEKS["gw"+gw];
   const rows = scoreWeek(gw, { live:true });
   const liveNow = fx.some(f => liveScore(f) && !fixtureResult(gw, f));
-  let html = gwNavHtml("view", gw);
+  let html = "", sups = "";
 
   if (gwDoc?.finalized){
     const w = gwDoc.winners || [], r = gwDoc.runnersUp || [];
@@ -4266,13 +4266,11 @@ function renderWeek(){
     const spoons = (gwDoc.table||[]).filter(x=>x.rank===maxRank && maxRank>1);
     if (spoons.length) html += `<div class="banner err">🥄 Wooden spoon: <b>${esc(spoons.map(s=>s.name).join(" & "))}</b> — ${spoons[0].pts} pts. Shameful scenes.</div>`;
     html += `<div class="sharerow"><button class="btn btn-gold" onclick="shareResultVideo(${gw})">🎬 Share video</button><button class="btn" onclick="shareResult(${gw}, this)">📤 Share picture</button><span class="faint">For the group chat — winner, table, pot and the roast. The video's got the crown drop and the flush${lmsCardData(gw) ? ", then the Last Man trapdoor" : ""}.</span></div>`;
-    const sups = weekSuperlatives(gw);
-    if (sups.length) html += `<div class="panel"><h2>🏅 Superlatives</h2>${sups.map(x => `<div class="supline"><span class="supe">${x.e}</span><b>${esc(x.t)}</b> — ${esc(x.txt)}</div>`).join("")}</div>`;
+    const sl = weekSuperlatives(gw);
+    if (sl.length) sups = `<div class="panel"><h2>🏅 Superlatives</h2>${sl.map(x => `<div class="supline"><span class="supe">${x.e}</span><b>${esc(x.t)}</b> — ${esc(x.txt)}</div>`).join("")}</div>`;
     setTimeout(() => prepCard(gw), 0); // pre-draw so the share sheet opens straight from the tap
-  } else {
-    const anyResult = fx.some(f => fixtureResultLive(gw,f));
-    html += `<div class="banner info">${liveNow ? "<span class=\"livedot\">● LIVE</span> — points move with the goals as they go in. Nothing's final until full time." : anyResult ? "Live standings — updates automatically as results come in. The week hasn't been finalised yet." : "No results in yet. Scores update automatically as matches are played — points count at full time."}</div>`;
   }
+  const head = html; html = "";
 
   // skull anyone who can no longer win while the week is in play
   const inPlayWk = !gwDoc?.finalized && gwLocked(gw)
@@ -4299,47 +4297,18 @@ function renderWeek(){
       <p class="faint" style="margin-top:6px;font-size:11px">Points as each goal went in. Tap a line or name to spotlight a player${raceFocus?` — <a href="#" onclick="raceFocus=null;renderAll();return false" style="color:var(--steel)">show everyone</a>`:""}.</p></div>`;
   }
 
-  html += `<div class="panel"><h2>Fixtures &amp; picks</h2><p class="faint" style="margin-bottom:8px">Everyone's predictions are revealed once the first match of the gameweek kicks off.</p>`;
-  const preds = PREDS[gw] || {};
-  const revealed = gwLocked(gw);
-  for (const f of fx){
-    const res = fixtureResult(gw, f);
-    const lv = res ? null : liveScore(f);
-    const eff = res || lv;
-    html += `<div class="fixture ${res?"done":""}">
-      <div class="team home"><span><span class="tn-l">${esc(teamName(f.h))}</span><span class="tn-s">${esc(teamShort(f.h))}</span></span>${crestOrBadge(f.h)}</div>
-      <div class="mid ${res||lv?"tapscore":""}" ${res||lv?`onclick="showFacts(${f.id})"`:""}>${res?`<span class="final">${res.h}–${res.a}</span>${res.override?'<span class="faint">admin entry</span>':""}`
-        : lv?`<span class="final live">${lv.h}–${lv.a}</span><span class="livedot" style="font-size:11px">● ${liveLabel(f)}</span>`
-        : `<span class="ko">${fmtKo(f.kickoff)}</span>`}</div>
-      <div class="team">${crestOrBadge(f.a)}<span><span class="tn-l">${esc(teamName(f.a))}</span><span class="tn-s">${esc(teamShort(f.a))}</span></span></div>
-    </div>`;
-    if (revealed){
-      html += `<div class="pickgrid">`;
-      for (const [pid,p] of Object.entries(PLAYERS)){
-        if (p.active === false || isOut(gw,pid)) continue;
-        const pk = preds[pid]?.picks?.[f.id];
-        let cls = "pts-none", txt = pk ? `${pk.h}–${pk.a}` : "—";
-        if (pk && eff){
-          if (+pk.h===eff.h && +pk.a===eff.a){ cls = "pts-exact"; txt = "★ " + txt; }
-          else if (Math.sign(pk.h-pk.a)===Math.sign(eff.h-eff.a)) cls = "pts-result";
-          else cls = "pts-wrong";
-        }
-        html += `<span class="ptsbadge ${cls}" title="${esc(p.name)}">${esc(p.name.split(" ")[0])} ${txt}</span>`;
-      }
-      html += `</div>`;
-    }
-  }
-  html += `</div>`;
-  el.innerHTML = html;
+  return { head, tail: html + sups };
+}
+// hover/tap tracking on the race chart (after it's in the page)
+function wireRace(gw){
   const svg = $("race-svg");
-  if (svg){
-    svg.addEventListener("pointermove", e => raceHover(gw, e));
-    svg.addEventListener("pointerleave", () => {
-      const gd = $("race-guide"), tip = $("race-tip");
-      if (gd) gd.style.display = "none";
-      if (tip) tip.textContent = "";
-    });
-  }
+  if (!svg) return;
+  svg.addEventListener("pointermove", e => raceHover(gw, e));
+  svg.addEventListener("pointerleave", () => {
+    const gd = $("race-guide"), tip = $("race-tip");
+    if (gd) gd.style.display = "none";
+    if (tip) tip.textContent = "";
+  });
 }
 
 /* ---------- TAB: leaderboard ---------- */

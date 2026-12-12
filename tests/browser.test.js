@@ -281,14 +281,12 @@ const FIREBASE_STUB = `
   await page.waitForTimeout(150);
   const myrowJustify = await page.$eval('#tab-predict .predgrid .myrow', el => getComputedStyle(el).justifyContent);
   assert(myrowJustify === 'center', 'badges and score boxes centred in the fixture column');
-  await page.click('[data-tab=week]'); await page.waitForTimeout(200);
-  const wkLive = await page.textContent('#tab-week');
+  await page.click('[data-tab=predict]'); await page.waitForTimeout(200);
+  const wkLive = await page.textContent('#tab-predict');
   assert(wkLive.includes('LIVE'), 'week tab shows LIVE banner while a game is in play');
   assert(wkLive.includes('● '), 'live fixture marked in fixtures list');
-  const pgDisplay = await page.$eval('#tab-week .pickgrid', el => getComputedStyle(el).display);
-  assert(pgDisplay === 'grid', 'picks chips laid out on an even grid');
-  const pgWidths = await page.$$eval('#tab-week .pickgrid .ptsbadge', els => [...new Set(els.map(e => Math.round(e.getBoundingClientRect().width)))]);
-  assert(pgWidths.length === 1, 'pick chips uniform width (' + pgWidths.join(',') + ')');
+  assert(!(await page.$('#tab-predict .pickgrid')), 'no duplicate Fixtures & picks panel — the grid is the one place picks live');
+  assert(!!(await page.$('[data-tab=week]')) === false, 'one Gameweek tab, no This Week tab');
   await page.screenshot({ path: OUT + '/shot-13-live.png' });
   await page.click('[data-tab=predict]'); await page.waitForTimeout(150);
   // fast-lane proxy merges raw FPL data straight into the live view
@@ -378,9 +376,9 @@ const FIREBASE_STUB = `
   await page.waitForTimeout(200);
 
   // ---- this week tab ----
-  await page.click('[data-tab=week]'); await page.waitForTimeout(200);
-  assert((await page.textContent('#tab-week')).includes('Gameweek 3 table'), 'week tab renders');
-  const weekText = await page.textContent('#tab-week');
+  await page.click('[data-tab=predict]'); await page.waitForTimeout(200);
+  assert((await page.textContent('#tab-predict')).includes('Gameweek 3 table'), 'week tab renders');
+  const weekText = await page.textContent('#tab-predict');
   assert(!weekText.includes('Gaz'), 'out player excluded from week table');
   assert(!weekText.includes('Predicted'), 'Predicted column removed from week table');
   assert(weekText.includes('💀'), 'mathematically-out players skulled in week table');
@@ -397,7 +395,7 @@ const FIREBASE_STUB = `
   assert(await page.isVisible('#race-svg'), 'weekend race chart renders');
   const raceLines = (await page.$$('#race-svg polyline')).length;
   assert(raceLines === 3, 'one race line per player (' + raceLines + ')');
-  const raceTxt = await page.textContent('#tab-week');
+  const raceTxt = await page.textContent('#tab-predict');
   assert(raceTxt.includes('How the weekend unfolded') && raceTxt.includes('Replay'), 'race panel with replay button');
   await page.hover('#race-svg');
   await page.waitForTimeout(120);
@@ -444,7 +442,7 @@ const FIREBASE_STUB = `
   // week tab on a finalised week (podium)
   await page.evaluate(() => { viewGw = 2; PREDS[2] = {}; renderAll(); });
   await page.waitForTimeout(200);
-  assert((await page.textContent('#tab-week')).includes('Winner'), 'podium shows on finalised week');
+  assert((await page.textContent('#tab-predict')).includes('Winner'), 'podium shows on finalised week');
   await page.screenshot({ path: OUT + '/shot-5-week-final.png' });
 
   // ---- leaderboard ----
@@ -638,10 +636,10 @@ const FIREBASE_STUB = `
     PREDS[2] = { tom:{ picks:{ 201:{h:0,a:2}, 203:{h:4,a:2} } }, sam:{ picks:{ 201:{h:1,a:1} } }, dave:{ picks:{ 201:{h:2,a:0} } } };
     viewGw = 2; navigator.canShare = undefined;
   });
-  await page.click('[data-tab=week]'); await page.waitForTimeout(250);
-  const wkFinal = await page.textContent('#tab-week');
+  await page.click('[data-tab=predict]'); await page.waitForTimeout(250);
+  const wkFinal = await page.textContent('#tab-predict');
   assert(wkFinal.includes('Superlatives') && wkFinal.includes('Lone genius'), 'superlatives panel on the finalised week');
-  await page.click('#tab-week .sharerow .btn:not(.btn-gold)');
+  await page.click('#tab-predict .sharerow .btn:not(.btn-gold)');
   await page.waitForTimeout(800);
   assert(await page.isVisible('#card-overlay'), 'share falls back to an image preview where the share sheet is unavailable');
   const cardDims = await page.$eval('#card-img', i => [i.naturalWidth, i.naturalHeight]);
@@ -651,7 +649,7 @@ const FIREBASE_STUB = `
   await page.screenshot({ path: OUT + '/shot-16-card-preview.png' });
   await page.click('#card-overlay .btn:not(.btn-gold)');
   // animated video version of the card, recorded in the browser
-  await page.click('#tab-week .sharerow .btn-gold');
+  await page.click('#tab-predict .sharerow .btn-gold');
   await page.waitForTimeout(600);
   assert(await page.isVisible('#vid-overlay canvas.vidcanvas'), 'video card: recording shows live on screen');
   await page.screenshot({ path: OUT + '/shot-29-card-video-recording.png' });
@@ -937,7 +935,7 @@ const FIREBASE_STUB = `
   const colmeX = await page.$eval('#tab-predict .predgrid td.colme', el => el.getBoundingClientRect().x);
   assert(colmeX >= -5 && colmeX < 60, 'pinned column stays visible when scrolled (' + Math.round(colmeX) + 'px)');
   await page.screenshot({ path: OUT + '/shot-8-mobile.png' });
-  await page.click('[data-tab=week]'); await page.waitForTimeout(200);
+  await page.click('[data-tab=predict]'); await page.waitForTimeout(200);
   await page.screenshot({ path: OUT + '/shot-9-mobile-week.png' });
   await page.click('[data-tab=predict]'); await page.waitForTimeout(200);
   const hscroll = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 2);
