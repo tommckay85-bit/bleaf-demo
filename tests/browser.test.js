@@ -138,7 +138,7 @@ const FIREBASE_STUB = `
   assert((await page.$$('#recap .rc-bars i')).length >= 3, 'story progress bars');
   await page.screenshot({ path: OUT + '/shot-12-champion.png' });
   await page.mouse.click(1000, 600); await page.waitForTimeout(200);
-  assert((await page.textContent('#recap')).includes('Moron of the week') && (await page.textContent('#recap')).includes('Gaz'), 'tap: slide 2 flushes the wooden spoon');
+  assert((await page.textContent('#recap')).includes('Mug of the week') && (await page.textContent('#recap')).includes('Gaz'), 'tap: slide 2 flushes the wooden spoon');
   await page.mouse.click(100, 600); await page.waitForTimeout(200);
   assert((await page.textContent('#recap')).includes('champion'), 'tap the left side to go back');
   for (let k = 0; k < 8 && await page.isVisible('#recap'); k++){ await page.mouse.click(1000, 600); await page.waitForTimeout(120); if ((await page.textContent('#recap')).includes('The table')) break; }
@@ -537,7 +537,7 @@ const FIREBASE_STUB = `
   await page.waitForTimeout(300);
   assert(await page.isVisible('#roast-overlay'), 'roast card shows');
   assert((await page.$$('#roast-face img.bigface.ring-red')).length === 1, 'roast card shows the loser\'s head with a red glow');
-  assert((await page.textContent('#roast-face .facebadge')).includes('🤪'), 'moron badge on the head');
+  assert((await page.textContent('#roast-face .facebadge')).includes('🤪'), 'mug badge on the head');
   await page.screenshot({ path: OUT + '/shot-15-roast-face.png' });
   await page.click('#roast-overlay .btn'); await page.waitForTimeout(100);
   // ...and in the grid header and tables
@@ -699,7 +699,7 @@ const FIREBASE_STUB = `
   // someone else's card: tap their row
   await page.click('#tab-board tr.tap:has-text("Gaz") td.rank'); await page.waitForTimeout(150);
   const gazCard = await page.textContent('#pc-card');
-  assert(gazCard.includes('Serial Moron') && gazCard.includes('Trophy cabinet'), "a player's card shows badges and trophies");
+  assert(gazCard.includes('Serial Mug') && gazCard.includes('Trophy cabinet'), "a player's card shows badges and trophies");
   assert((await page.$$('#pc-card .h2hcard img.ava-h2h')).length >= 1 && gazCard.includes('You v Gaz'), 'card has the head-to-head fight');
   await page.screenshot({ path: OUT + '/shot-17-player-card.png' });
   assert(!!(await page.$('#tab-board button:has-text("Season awards video")')), 'season awards video button under the table');
@@ -710,7 +710,7 @@ const FIREBASE_STUB = `
     for (const tt of [1, 3.5, 6.3, secs - 1]){ paintCeremony(x, A, tt); shots.push(c.toDataURL('image/png')); }
     return { awards: A.D.aw.map(a => a.t), secs, shots };
   });
-  assert(cer && cer.awards.includes('Player of the season') && cer.awards.includes('Moron of the Season'), 'ceremony has the awards (' + (cer && cer.awards) + ')');
+  assert(cer && cer.awards.includes('Player of the season') && cer.awards.includes('Mug of the Season'), 'ceremony has the awards (' + (cer && cer.awards) + ')');
   cer.shots.forEach((d, k) => fs.writeFileSync(OUT + '/shot-35-awards-' + k + '.png', Buffer.from(d.split(',')[1], 'base64')));
   await page.click('#pc-card button:has-text("Close")'); await page.waitForTimeout(100);
 
