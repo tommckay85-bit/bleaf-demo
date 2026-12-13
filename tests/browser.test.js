@@ -791,7 +791,8 @@ const FIREBASE_STUB = `
   assert(goneBtns === 2, 'teams whose game has kicked off are greyed out (' + goneBtns + ')');
   await page.click('#tab-lms .lmslate .lmsteam:not(:disabled)');
   await page.waitForTimeout(200);
-  assert((await page.$$('#tab-lms .lmslate .lmsteam.on')).length === 1, 'mid-week pick saves');
+  assert(await page.evaluate(() => lmsPickOf(MYPID, 3) !== null), 'mid-week pick saves');
+  assert(!(await page.isVisible('#tab-lms .lmslate')), "and it's locked in — no panel to switch it");
   await page.evaluate(() => {
     FEED.fixtures.filter(f => f.gw === 3).forEach(f => { f.kickoff = f._ko2; f.hs = f._h2; f.as = f._a2; f.finished = f._f2; });
     GAMEWEEKS.gw3.overrides = window._ov2; LMS = { enabled:false, buyIn:5, round:null, history:[] }; LMS_PICKS = {}; setTab('predict');

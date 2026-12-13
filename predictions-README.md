@@ -45,8 +45,9 @@ league with your mates. No app to install — it runs in the browser from GitHub
   round, which anyone can buy back into — the pot keeps growing until there's a genuine last
   man standing. Admin ticks who's in and who's paid, sets the buy-in (pot = rollover + buy-in ×
   players in), sees what each player has put into a rolling pot, and banks / rolls over /
-  resets rounds. Like predictions, a Last Man pick can be made or switched until that team
-  kicks off; no pick by the week's last kick-off and you're out. Past rounds are kept.
+  resets rounds. A Last Man pick can be switched until the week's first kick-off, then it's
+  locked. Forgot? You can still pick from games that haven't kicked off (locked once chosen);
+  no pick by the week's last kick-off and you're out. Past rounds are kept.
   Needs the `lmsPicks` rules block below.
 - **Banter features** — all computed in the app, nothing to set up:
   - *Shame the stragglers*: from 24h before the first kick-off the Gameweek tab names everyone

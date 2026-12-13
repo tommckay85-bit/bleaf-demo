@@ -687,9 +687,12 @@ assert.strictEqual(lst.brink.dave, undefined, 'same for dave — no admin pass n
 const panel = run('lmsPickPanel(3, true)');
 assert.ok(panel.includes('under way') && panel.includes('kicked off'), 'panel offers only games not yet kicked off');
 assert.ok(run('lmsNudgeHtml()').includes('no pick for GW 3'), 'predictions tab nudges a survivor with no pick');
-// field: tom's pick (a team in the third game) is hidden from sam until it kicks off
 const lf = run('lmsFieldHtml(lmsState())'), tomTeam = run(`teamShort(FEED.fixtures.filter(f => f.gw === 3)[2].h)`);
-assert.ok(!lf.includes('>' + tomTeam + '<') && lf.includes('hidden till their game kicks off'), 'picks stay hidden until their game kicks off');
+assert.ok(lf.includes('>' + tomTeam + '<'), "once the week's started, everyone's Last Man pick shows");
+// a pick made before the deadline is locked once the week's started
+run(`MYPID = 'tom'`);
+assert.ok(run('lmsPickPanel(3, true)').includes('locked in'), "tom's pre-deadline pick is locked in");
+run(`MYPID = 'sam'`);
 // once every game has started a missing pick counts as out
 run(`FEED.fixtures.filter(f => f.gw === 3).forEach(f => { f.kickoff = new Date(Date.now() - 3600e3).toISOString(); })`);
 assert.strictEqual(run(`lmsLateOpen(3, 'sam')`), false, 'closed when all games have kicked off');
