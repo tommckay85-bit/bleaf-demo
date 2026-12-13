@@ -594,12 +594,12 @@ GAMEWEEKS = {
   gw2: { finalized:true, table:[{pid:'tom',name:'Tom',pts:30,rank:1},{pid:'sam',name:'Sam',pts:20,rank:2},{pid:'gaz',name:'Gaz',pts:6,rank:3}], winners:[{pid:'tom'}] } };
 AVATARS = { tom:'data:image/png;base64,AAAA', gaz:'data:image/png;base64,AAAA', sam:'data:image/png;base64,AAAA' }; KITTY_BAL = null;`);
 assert.ok(run(`avatarImg('tom','ava-sm')`).includes('class="hat"'), 'last week\'s winner wears the crown');
-assert.ok(!run(`avatarImg('gaz','ava-sm')`).includes('class="cnose"'), 'no 💩 thrown in GW2: no moron, no clown nose');
+assert.ok(!run(`avatarImg('gaz','ava-sm')`).includes('class="mstamp"'), 'no 💩 thrown in GW2: no moron, no stamp');
 // most 💩 that stuck in the last finalised week = moron of the week (GW2 picks have no stored results here, so nothing backfires)
 run(`TOMS = { gw2_tom:{ gw:2, pid:'tom', hits:{ sam_299:true } }, gw2_gaz:{ gw:2, pid:'gaz', hits:{ sam_298:true, tom_297:true } } }`);
 assert.deepStrictEqual(runJ(`moronsOf(2)`), { pids:['sam'], n:2 }, 'sam: two 💩 stuck — moron of the week');
-assert.ok(run(`avatarImg('sam','ava-sm')`).includes('class="cnose"'), 'the moron wears the clown nose');
-assert.ok(!/hat|cnose/.test(run(`avatarImg('gaz','ava-sm')`)), 'the wooden spoon is unadorned now');
+assert.ok(run(`avatarImg('sam','ava-sm')`).includes('class="mstamp"'), 'the moron gets the MORON stamp');
+assert.ok(!/hat|mstamp/.test(run(`avatarImg('gaz','ava-sm')`)), 'the wooden spoon is unadorned now');
 run(`TOMS = {}`);
 assert.strictEqual(run(`canNickname('gaz')`), true, 'the winner can rename the spoon');
 assert.strictEqual(run(`canNickname('sam')`), false, '...nobody else');
