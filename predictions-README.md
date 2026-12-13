@@ -61,8 +61,10 @@ league with your mates. No app to install — it runs in the browser from GitHub
   - *Costumes*: last week's winner wears a crown and the wooden spoon a clown nose on every
     head of theirs until the next week is finalised — and the winner can **rename the spoon**
     for the week (needs the `nicknames` rules block).
-  - *Tomatoes*: tap a mate's pick once its game has kicked off to throw a 🍅 at it — counts on
-    the pick, a splat on their head (needs the `tomatoes` rules block).
+  - *💩 Shit pick*: tap a mate's pick once picks are showing (even before the game) to call it
+    shit — counts on the pick, a splat on their head; tap again to take it back (until full
+    time). If the pick comes in, the 💩 lands back on whoever threw it (needs the `tomatoes`
+    rules block).
   - *Season awards video*: 🏆 under the Leaderboard — champion, spoonist, sniper, banker, most
     deluded and where the Monkey would finish.
   - *Goal flashes*: when a goal lands mid-game, a toast says what it did — whose exact

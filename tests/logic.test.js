@@ -594,8 +594,13 @@ GAMEWEEKS = {
   gw2: { finalized:true, table:[{pid:'tom',name:'Tom',pts:30,rank:1},{pid:'sam',name:'Sam',pts:20,rank:2},{pid:'gaz',name:'Gaz',pts:6,rank:3}], winners:[{pid:'tom'}] } };
 AVATARS = { tom:'data:image/png;base64,AAAA', gaz:'data:image/png;base64,AAAA', sam:'data:image/png;base64,AAAA' }; KITTY_BAL = null;`);
 assert.ok(run(`avatarImg('tom','ava-sm')`).includes('class="hat"'), 'last week\'s winner wears the crown');
-assert.ok(run(`avatarImg('gaz','ava-sm')`).includes('class="cnose"'), 'last week\'s wooden spoon wears the clown nose');
-assert.ok(!/hat|cnose/.test(run(`avatarImg('sam','ava-sm')`)), 'everyone else is unadorned (GW1 costumes are gone)');
+assert.ok(!run(`avatarImg('gaz','ava-sm')`).includes('class="cnose"'), 'no 💩 thrown in GW2: no moron, no clown nose');
+// most 💩 that stuck in the last finalised week = moron of the week (GW2 picks have no stored results here, so nothing backfires)
+run(`TOMS = { gw2_tom:{ gw:2, pid:'tom', hits:{ sam_299:true } }, gw2_gaz:{ gw:2, pid:'gaz', hits:{ sam_298:true, tom_297:true } } }`);
+assert.deepStrictEqual(runJ(`moronsOf(2)`), { pids:['sam'], n:2 }, 'sam: two 💩 stuck — moron of the week');
+assert.ok(run(`avatarImg('sam','ava-sm')`).includes('class="cnose"'), 'the moron wears the clown nose');
+assert.ok(!/hat|cnose/.test(run(`avatarImg('gaz','ava-sm')`)), 'the wooden spoon is unadorned now');
+run(`TOMS = {}`);
 assert.strictEqual(run(`canNickname('gaz')`), true, 'the winner can rename the spoon');
 assert.strictEqual(run(`canNickname('sam')`), false, '...nobody else');
 run(`NICKS = { gw2: { gw:2, by:'tom', names:{ gaz:'Gazza Two-Points' } }, gw1: { gw:1, by:'gaz', names:{ sam:'Samwise the Useless' } } }; applyNicknames();`);
@@ -624,7 +629,12 @@ assert.strictEqual(run(`tomCount(3, 'sam', 301)`), 2, 'two throwers hit the same
 assert.strictEqual(run(`tomTotal(3, 'sam')`), 3, 'three tomatoes on sam this week (other weeks not counted)');
 assert.strictEqual(run(`tomThrown(3, 'sam', 302)`), true, 'remembers what you have thrown');
 assert.strictEqual(run(`tomThrown(3, 'sam', 303)`), false);
-run(`TOMS = {}`);
+// backfire: tom called sam's 301 pick shit, but it came in
+run(`GAMEWEEKS = { gw3: { overrides: { 301:{h:2,a:1} } } }; PREDS[3] = { sam:{ pid:'sam', picks:{ 301:{h:1,a:0}, 302:{h:0,a:0} } } }`);
+assert.strictEqual(run(`pooBackfired(3, 'sam', 301)`), true, "sam's 1-0 home win came in (2-1): the 💩 backfires");
+assert.strictEqual(run(`tomBackfires(3, 'tom')`), 1, 'it lands on tom');
+assert.strictEqual(run(`tomTotal(3, 'sam')`), 1, "sam only wears the one on 302 (both 💩 on 301 backfired)");
+run(`TOMS = {}; GAMEWEEKS = {}; PREDS[3] = {}`);
 console.log('TOMATO TESTS PASSED');
 
 // --- race chart: when does each player get knocked out (explosion timing) ---
