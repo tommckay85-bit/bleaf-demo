@@ -935,6 +935,7 @@ const FIREBASE_STUB = `
   const revealedE = await page.$$eval('#tab-predict .predgrid tr', rows => rows.slice(1).map(r => r.querySelectorAll('td:not(.colme):not(.colyou) .ptsbadge').length));
   assert(revealedE[0] >= 2 && revealedE.slice(1).every(n => n === 0), "others' picks show for the started game only (" + revealedE + ')');
   assert((await page.$$('#tab-predict .predgrid td:not(.colyou) .pmonk')).length >= 1, "mates without a pick get the Monkey's pick too");
+  assert(!!(await page.$('#tab-predict .predgrid th.colmk')) && (await page.$$('#tab-predict .predgrid td.colmk .ptsbadge')).length >= 1, "the Monkey's own picks have a column at the end");
   const opens = await page.$$('#tab-predict .predgrid input[type=number]:not([disabled])');
   for (const o of opens){ await o.fill('1'); }
   await page.click('#save-btn'); await page.waitForTimeout(250);

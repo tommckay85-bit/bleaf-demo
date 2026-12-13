@@ -619,7 +619,12 @@ assert.strictEqual(run(`canNickname('gaz')`), false, 'not the winner: no renamin
 run(`MYPID = 'tom'; ME = PLAYERS.tom; NICKS = {}; applyNicknames();`);
 assert.strictEqual(run(`PLAYERS.gaz.name`), 'Gaz', 'nickname removed: real name back');
 // the Monkey plays every week
+// no made-up history: by default the Monkey starts from the first week that kicked off after it arrived
 run(`CONFIG = { result:6, exact:10, monkey:true }`);
+assert.strictEqual(run('monkeySlide(2)'), null, 'GW2 was before the Monkey existed: no Monkey slide');
+assert.deepStrictEqual(runJ('beatenByMonkey(2)'), [], '...and nobody "beaten by a Monkey" back then');
+assert.ok(!Object.values(runJ('seasonBadges()')).flat().some(b => b.key === 'monkeyed'), 'no Monkey badges for old weeks');
+run(`CONFIG = { result:6, exact:10, monkey:true, monkeyFrom:1 }`); // (admin can set the start week)
 const mks = runJ('monkeyScore(2)');
 assert.ok(mks && Number.isInteger(mks.pts), 'the Monkey scores a week (' + JSON.stringify(mks) + ')');
 const below = runJ(`beatenByMonkey(2).map(r => r.pid)`);

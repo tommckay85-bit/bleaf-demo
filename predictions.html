@@ -798,6 +798,8 @@ tr.ghostrow td{opacity:.6;font-style:normal;border-top:1px dashed var(--line)}
 .pccard .h2hcard{margin-top:30px}
 .kset.kopen{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:6px 10px}
 .kset.kopen summary{color:var(--ink)}
+.predgrid th.colmk,.predgrid td.colmk{opacity:.75;border-left:1px dashed var(--line)}
+.predgrid th.colmk .mkhead{font-size:20px;line-height:28px}
 </style>
 </head>
 <body>
@@ -1145,7 +1147,7 @@ function startSubscriptions(){
     const c = d.exists ? d.data() : {};
     CONFIG = { result: c.result ?? DEFAULT_POINTS.result, exact: c.exact ?? DEFAULT_POINTS.exact,
                stake: c.stake ?? DEFAULT_STAKE, liveProxy: c.liveProxy || "", monkey: c.monkey !== false,
-               lockMode: c.lockMode === "game" ? "game" : "week" };
+               lockMode: c.lockMode === "game" ? "game" : "week", monkeyFrom: c.monkeyFrom ?? null };
     if (ME) renderAll();
   });
   DB.collection("gameweeks").onSnapshot(snap => {
@@ -1430,16 +1432,25 @@ function monkeyPick(pid, fid){
 }
 // A player's pick as it counts: their own, or the Monkey's once the game has
 // locked without one (only when that week's picks have loaded).
+// The Monkey only exists from the gameweek it arrived (or the one set in
+// Admin → Settings) — no made-up history for the weeks before.
+const MONKEY_LAUNCH = Date.parse("2026-12-13T08:00:00Z");
+function monkeyFromGw(){
+  if (CONFIG.monkeyFrom !== null && CONFIG.monkeyFrom !== undefined && CONFIG.monkeyFrom !== "" && Number.isFinite(+CONFIG.monkeyFrom)) return +CONFIG.monkeyFrom;
+  const g = allGws().find(x => { const d = gwDeadline(x); return d && d.getTime() >= MONKEY_LAUNCH; });
+  return g ?? Infinity;
+}
+function monkeyOn(gw){ return CONFIG.monkey === true && +gw >= monkeyFromGw(); }
 function effPick(gw, pid, f){
   const own = PREDS[gw]?.[pid]?.picks?.[f.id];
   if (own && own.h !== null && own.h !== undefined) return own;
-  return CONFIG.monkey === true && PREDS[gw] && pickLocked(gw, f, pid) ? monkeyPick(pid, f.id) : null;
+  return monkeyOn(gw) && PREDS[gw] && pickLocked(gw, f, pid) ? monkeyPick(pid, f.id) : null;
 }
 // ...and as it WILL count once the game's played (for "who can still win")
 function finalPick(gw, pid, f){
   const own = PREDS[gw]?.[pid]?.picks?.[f.id];
   if (own && own.h !== null && own.h !== undefined) return own;
-  return CONFIG.monkey === true && PREDS[gw] ? monkeyPick(pid, f.id) : null;
+  return monkeyOn(gw) && PREDS[gw] ? monkeyPick(pid, f.id) : null;
 }
 function fixtureResult(gw, f){
   const ov = GAMEWEEKS["gw"+gw]?.overrides?.[f.id];
@@ -2141,12 +2152,12 @@ function monkeyScore(gw){
   return played ? { pts: total, exact } : null;
 }
 function beatenByMonkey(gw){
-  const g = GAMEWEEKS["gw" + gw], m = monkeyScore(gw);
+  const g = GAMEWEEKS["gw" + gw], m = monkeyOn(gw) ? monkeyScore(gw) : null;
   if (!g?.finalized || !g.table || !m) return [];
   return g.table.filter(r => r.pts < m.pts);
 }
 function monkeySlide(gw){
-  if (CONFIG.monkey !== true) return null;
+  if (!monkeyOn(gw)) return null;
   const m = monkeyScore(gw);
   if (!m) return null;
   const lost = beatenByMonkey(gw), nm = r => esc(r.pid === MYPID ? "You" : (PLAYERS[r.pid]?.name || r.name));
@@ -3405,7 +3416,7 @@ function seasonBadges(){
       if (win.has(r.pid) && prevGw === g.gw - 1 && prevWin.has(r.pid)) s.b2b++;
       if (!r.pts) s.duck++;
     }
-    if (CONFIG.monkey === true) for (const r of beatenByMonkey(g.gw)) get(r.pid).monkeyed++;
+    if (monkeyOn(g.gw)) for (const r of beatenByMonkey(g.gw)) get(r.pid).monkeyed++;
     prevWin = win; prevGw = g.gw;
   }
   const out = {};
@@ -4091,11 +4102,12 @@ function ceremonyData(){
   const de = holder("deluded")[0];
   if (de) aw.push({ e: "🤡", t: "Most Deluded", pid: de.pid, name: nm(de.pid), stat: `${de.n} predictions that scored nothing`, col: "#ffb36b" });
   let monkey = null;
-  if (CONFIG.monkey === true){
-    let mp = 0; const weeks = finalisedWeeks();
-    for (const g of weeks){ const m = monkeyScore(g.gw); if (m) mp += m.pts; }
-    const above = rows.filter(r => r.pts > mp).length;
-    monkey = { pts: mp, pos: above + 1, of: rows.length + 1, beat: rows.filter(r => r.pts < mp).map(r => nm(r.pid)) };
+  const mWeeks = finalisedWeeks().filter(g => monkeyOn(g.gw));
+  if (mWeeks.length){ // only the weeks the Monkey has played, players compared over the same weeks
+    let mp = 0; const tot = {};
+    for (const g of mWeeks){ const m = monkeyScore(g.gw); if (m) mp += m.pts; g.table.forEach(r => tot[r.pid] = (tot[r.pid] || 0) + r.pts); }
+    const ps = Object.entries(tot);
+    monkey = { pts: mp, pos: ps.filter(([, v]) => v > mp).length + 1, of: ps.length + 1, beat: ps.filter(([, v]) => v < mp).map(([pid]) => nm(pid)), since: mWeeks[0].gw };
   }
   return { aw, monkey, top: rows.slice(0, 5).map((r, i) => ({ pos: i + 1, name: nm(r.pid), wins: r.wins, pts: r.pts })), weeks: finalisedWeeks().length };
 }
@@ -4160,7 +4172,7 @@ function paintCeremony(x, A, t){
       x.font = `260px ${F}`; x.fillText("🐒", W/2, 520 - (1 - easeBack(clamp01(lt / .6))) * 200);
       x.fillStyle = "#ffb36b"; x.font = `900 62px ${F}`; x.fillText("THE MONKEY", W/2, 660);
       x.fillStyle = "#ffffff"; x.font = `800 54px ${F}`; x.fillText(`would be ${ordinal(m.pos)} of ${m.of}`, W/2, 760);
-      x.fillStyle = "#c9d6ea"; x.font = `600 38px ${F}`; x.fillText(`${m.pts} pts from random picks`, W/2, 830);
+      x.fillStyle = "#c9d6ea"; x.font = `600 38px ${F}`; x.fillText(`${m.pts} pts from random picks since GW ${m.since}`, W/2, 830);
       if (m.beat.length){
         x.fillStyle = "#ff8a9c"; x.font = `700 40px ${F}`;
         const ls = wrapLines(x, "Beaten by it: " + m.beat.join(", "), W - 160).slice(0, 3);
@@ -4713,7 +4725,7 @@ function renderPredict(){
   let html = gwNavHtml("view", gw);
   if (out) html += `<div class="banner warn">You're <b>out</b> this gameweek — predictions won't count.</div>`;
   else if (latePass(gw, MYPID)) html += `<div class="banner warn">🔓 <b>You've been let in late.</b> Predict the games that haven't kicked off and save — anything already started stays with the 🐒 Monkey. Everyone else's picks stay hidden until you've saved.</div>`;
-  else if (!lockByGame() && started && !fin && CONFIG.monkey === true && fx.some(f => !mine[f.id])) html += `<div class="banner warn">🔒 Locked — you missed ${fx.filter(f => !mine[f.id]).length === fx.length ? "the lot" : fx.filter(f => !mine[f.id]).length + " game" + (fx.filter(f => !mine[f.id]).length > 1 ? "s" : "")}, so the 🐒 Monkey picked ${fx.filter(f => !mine[f.id]).length > 1 ? "them" : "it"} for you.</div>`;
+  else if (!lockByGame() && started && !fin && monkeyOn(gw) && fx.some(f => !mine[f.id])) html += `<div class="banner warn">🔒 Locked — you missed ${fx.filter(f => !mine[f.id]).length === fx.length ? "the lot" : fx.filter(f => !mine[f.id]).length + " game" + (fx.filter(f => !mine[f.id]).length > 1 ? "s" : "")}, so the 🐒 Monkey picked ${fx.filter(f => !mine[f.id]).length > 1 ? "them" : "it"} for you.</div>`;
   else if (lockByGame() && started && openFx.length && openFx.some(f => !mine[f.id])) html += `<div class="banner warn">⏰ Games are under way — you can still predict the ones that haven't kicked off. Anything you leave blank goes to the <b>🐒 Monkey</b> at kick-off.</div>`;
   // the tab follows the week: before kickoff it's for entering picks (entry
   // strip, grid, save, who's in); once locked it's for following the action
@@ -4799,6 +4811,7 @@ function renderPredict(){
     // once picks are revealed your own pick is a lozenge in its own pinned
     // column, exactly like everyone else's; the fixture cell keeps the score
     const youCol = revealed && !out;
+    const mkCol = revealed && monkeyOn(gw); // the Monkey's own picks, last column
     const lozenge = (p, eff, tn, mine, tb) => {
       let cls = "pts-none", star = false, mk = !!p?.monkey;
       const txt = p && p.h !== null && p.h !== undefined ? `${p.h}–${p.a}` : "—";
@@ -4813,9 +4826,10 @@ function renderPredict(){
     };
     html += `<div class="predgrid-wrap"><table class="predgrid stk ${youCol ? "hasyou" : ""}">
       <tr>${youCol ? `<th class="colme"></th><th class="colyou">${faceOrDead(MYPID, "ava-th", dead.has(MYPID))}${splat(MYPID)}You${statFor(MYPID)}</th>`
-        : `<th class="colme">${faceOrDead(MYPID, "ava-th", dead.has(MYPID))}You${statFor(MYPID)}</th>`}${others.map(([pid,p])=>`<th>${faceOrDead(pid, "ava-th", dead.has(pid))}${splat(pid)}${esc(p.name.split(" ")[0])}${statFor(pid)}</th>`).join("")}</tr>`;
+        : `<th class="colme">${faceOrDead(MYPID, "ava-th", dead.has(MYPID))}You${statFor(MYPID)}</th>`}${others.map(([pid,p])=>`<th>${faceOrDead(pid, "ava-th", dead.has(pid))}${splat(pid)}${esc(p.name.split(" ")[0])}${statFor(pid)}</th>`).join("")}${mkCol ? `<th class="colmk" title="the Monkey's own random picks — it plays every week but can't win anything"><div class="mkhead">🐒</div>${anyRes ? `<div class="hstat">${monkeyScore(gw)?.pts ?? 0}</div>` : ""}</th>` : ""}</tr>`;
     const ptsCfg = GAMEWEEKS["gw"+gw]?.finalized ? (GAMEWEEKS["gw"+gw].pointsUsed || CONFIG) : CONFIG;
     for (const f of fx){
+      const mkCell = mkCol ? (picksShown(gw, f, MYPID) ? `<td class="colmk">${(() => { const m = monkeyPick("monkey", f.id); return lozenge({ h: m.h, a: m.a }, fixtureResult(gw, f) || liveScore(f)); })()}</td>` : `<td class="colmk"><span class="tick-no">?</span></td>`) : "";
       const ko = pickLocked(gw, f, MYPID); // this game is locked for you
       const pk = (ko ? effPick(gw, MYPID, f) : mine[f.id]) || {};
       const dvH = domVals["pk-"+f.id+"-h"], dvA = domVals["pk-"+f.id+"-a"];
@@ -4865,7 +4879,7 @@ function renderPredict(){
           html += `<td>${opk ? '<span class="tick-ok">✓</span>' : '<span class="tick-no">—</span>'}</td>`;
         }
       }
-      html += `</tr>`;
+      html += mkCell + `</tr>`;
     }
     html += `</table></div>`;
     if (openFx.length && others.length) html += `<p class="faint" style="margin-top:8px">${lockByGame()
@@ -5024,7 +5038,7 @@ function weekParts(gw){
       <td class="rank">${r.rank===1?'<span class="medal">🥇</span>':r.rank===2?'<span class="medal">🥈</span>':r.rank}</td>
       <td>${faceOrDead(r.pid, "ava-sm", dead, true)}${esc(r.name)}${dead?' <span title="mathematically out of the running">💀</span>':""}${r.monkey ? `<span class="mkytag" title="the Monkey picked ${r.monkey} game${r.monkey > 1 ? "s" : ""} for them">🐒×${r.monkey}</span>` : ""}</td><td class="num"><b>${r.pts}</b></td><td class="num">${r.exact}</td><td class="num">${r.correct}</td></tr>`;
   }
-  const mk = CONFIG.monkey === true ? monkeyScore(gw) : null;
+  const mk = monkeyOn(gw) ? monkeyScore(gw) : null;
   if (mk && table.length) html += `<tr class="ghostrow" title="random picks every game — can't win anything"><td class="rank">🐒</td><td><i>The Monkey</i> <span class="faint">${table.filter(r => r.pts < mk.pts).length ? `· ${table.filter(r => r.pts < mk.pts).length} below it` : "· everyone's beating it"}</span></td><td class="num">${mk.pts}</td><td class="num">${mk.exact}</td><td class="num"></td></tr>`;
   if (!table.length) html += `<tr><td colspan="5" class="muted">No players in this week.</td></tr>`;
   html += `</table></div></div>`;
@@ -5236,7 +5250,9 @@ function renderAdmin(){
     <div class="field" style="margin-top:10px"><label>Picks lock</label><select id="cfg-lock">
       <option value="week" ${CONFIG.lockMode !== "game" ? "selected" : ""}>Whole week at the first kick-off — everyone's picks revealed then</option>
       <option value="game" ${CONFIG.lockMode === "game" ? "selected" : ""}>Each game at its own kick-off</option></select></div>
-    <label class="lmstoggle" style="margin-top:8px"><input type="checkbox" id="cfg-monkey" ${CONFIG.monkey !== false ? "checked" : ""}> 🐒 The Monkey picks for anyone who hasn't predicted a game by kick-off</label>
+    <div class="cfgrow" style="margin-top:8px;align-items:center">
+      <label class="lmstoggle"><input type="checkbox" id="cfg-monkey" ${CONFIG.monkey !== false ? "checked" : ""}> 🐒 The Monkey picks for anyone who misses the deadline, and plays as a ghost</label>
+      <div class="field"><label>from GW</label><select id="cfg-monkeyfrom">${allGws().map(g => `<option value="${g}" ${g === monkeyFromGw() ? "selected" : ""}>GW ${g}</option>`).join("")}</select></div></div>
     <div class="field" style="margin-top:10px"><label>Live score proxy URL (optional)</label>
       <input type="url" id="cfg-proxy" value="${esc(CONFIG.liveProxy||"")}" placeholder="https://your-worker.workers.dev — see the README">
     </div>
@@ -5450,7 +5466,8 @@ async function saveConfig(){
   const stake = Math.max(0, round2(+$("cfg-stake").value||0));
   const liveProxy = ($("cfg-proxy")?.value || "").trim(), monkey = $("cfg-monkey") ? $("cfg-monkey").checked : CONFIG.monkey !== false;
   const lockMode = $("cfg-lock")?.value === "game" ? "game" : "week";
-  await DB.collection("config").doc("settings").set({ result, exact, stake, liveProxy, monkey, lockMode }, { merge:true });
+  const monkeyFrom = $("cfg-monkeyfrom") ? +$("cfg-monkeyfrom").value : (CONFIG.monkeyFrom ?? null);
+  await DB.collection("config").doc("settings").set({ result, exact, stake, liveProxy, monkey, lockMode, monkeyFrom }, { merge:true });
   adminMsg(`Settings saved — result ${result} pts, exact ${exact} pts, stake ${fmtMoney(stake)} per player${liveProxy?", live proxy on":""}.`);
 }
 async function setPlayer(pid, patch){
