@@ -940,10 +940,22 @@ const FIREBASE_STUB = `
   await page.screenshot({ path: OUT + '/shot-32-per-game-lock.png', fullPage: true });
   // tomatoes: tap a mate's revealed pick
   await page.click('#tab-predict .predgrid tr:nth-child(2) td.tomcell'); await page.waitForTimeout(900);
-  assert((await page.$$('#tab-predict .predgrid .ptom')).length === 1, 'tomato count lands on the pick');
+  assert((await page.$$('#tab-predict .predgrid .ptom')).length === 1, '💩 count lands on the pick');
   assert((await page.$$('#tab-predict .predgrid th .hsplat')).length === 1, 'and a splat on their head');
+  await page.screenshot({ path: OUT + '/shot-33-tomato.png' });
   await page.click('#tab-predict .predgrid tr:nth-child(2) td.tomcell'); await page.waitForTimeout(300);
-  assert(await page.evaluate(() => Object.keys(TOMS[`gw3_${MYPID}`].hits).length) === 1, 'one tomato per pick per thrower');
+  assert(await page.evaluate(() => Object.keys(TOMS[`gw3_${MYPID}`].hits).length) === 0, 'tap again straight away (mis-tap) takes the 💩 back');
+  assert((await page.$$('#tab-predict .predgrid .ptom')).length === 0, 'count gone after undo');
+  // picks for games not kicked off can be called too (once they're showing)
+  await page.evaluate(() => { CONFIG.lockMode = 'week'; renderAll(); });
+  await page.waitForTimeout(150);
+  await page.click('#tab-predict .predgrid tr:nth-child(4) td.tomcell'); await page.waitForTimeout(900);
+  assert((await page.$$('#tab-predict .predgrid tr:nth-child(4) .ptom')).length === 1, 'a pick for a game not yet kicked off can be called shit');
+  assert(await page.isVisible('.undobar'), 'an Undo bar for a fat-fingered 💩');
+  await page.evaluate(() => { POO_UNDO.at -= 60000; document.querySelectorAll('.undobar').forEach(b => b.remove()); });
+  await page.click('#tab-predict .predgrid tr:nth-child(4) td.tomcell'); await page.waitForTimeout(300);
+  assert((await page.$$('#tab-predict .predgrid tr:nth-child(4) .ptom')).length === 1, 'after the undo window: no take-backs');
+  await page.evaluate(() => { CONFIG.lockMode = 'game'; renderAll(); });
   await page.screenshot({ path: OUT + '/shot-33-tomato.png' });
   await page.evaluate(() => { TOMS = {}; document.querySelectorAll('#toasts').forEach(t => t.remove()); });
   // default week mode: locked at the first kick-off, everyone's picks shown, Monkey fills the gaps; admin can let someone in late

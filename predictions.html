@@ -781,18 +781,21 @@ tr.ghostrow td{opacity:.6;font-style:normal;border-top:1px dashed var(--line)}
 .rc-stat b{display:block;font:900 24px "Inter",sans-serif}
 .rc-stat span{font-size:10.5px;color:var(--ink-dim);text-transform:uppercase;letter-spacing:.06em}
 .tomcell{cursor:pointer;position:relative}
-.ptom{position:absolute;right:-12px;bottom:-9px;font:800 10px/1 "Inter",sans-serif;color:#ffb3bd;background:rgba(40,6,12,.85);border:1px solid #e8213f;border-radius:8px;padding:1px 4px;pointer-events:none;white-space:nowrap}
+.ptom{position:absolute;right:-12px;bottom:-9px;font:800 10px/1 "Inter",sans-serif;color:#f1d3b0;background:rgba(40,22,8,.9);border:1px solid #8a5a2b;border-radius:8px;padding:1px 4px;pointer-events:none;white-space:nowrap}
 .ptom.mine{border-color:var(--gold)}
-.hsplat{position:absolute;top:2px;left:50%;width:26px;height:22px;transform:translateX(-20%) rotate(-10deg);background:url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 34'%3E%3Cpath fill='%23e8213f' d='M20 3c3 4 9 1 10 6s7 3 6 8-4 6-2 10-6 5-9 3-5 4-9 2-8-1-8-5-6-6-3-10 3-6 2-10 6-4 8-3 8-1z'/%3E%3Ccircle cx='6' cy='29' r='2' fill='%23e8213f'/%3E%3Ccircle cx='35' cy='4' r='1.6' fill='%23e8213f'/%3E%3Cpath fill='%23ff6b7d' d='M14 12c2-2 5-2 6 0-2 0-4 1-6 0z'/%3E%3C/svg%3E") center/contain no-repeat;pointer-events:none;opacity:.92}
-.htom{font-size:10px;color:#ffb3bd}
+.ptom.back{border-color:var(--green);color:#8fd8ac}
+.hsplat{position:absolute;top:2px;left:50%;width:26px;height:22px;transform:translateX(-20%) rotate(-10deg);background:url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 34'%3E%3Cpath fill='%236b3f1d' d='M20 3c3 4 9 1 10 6s7 3 6 8-4 6-2 10-6 5-9 3-5 4-9 2-8-1-8-5-6-6-3-10 3-6 2-10 6-4 8-3 8-1z'/%3E%3Ccircle cx='6' cy='29' r='2' fill='%236b3f1d'/%3E%3Ccircle cx='35' cy='4' r='1.6' fill='%236b3f1d'/%3E%3Cpath fill='%23a8703a' d='M14 12c2-2 5-2 6 0-2 0-4 1-6 0z'/%3E%3C/svg%3E") center/contain no-repeat;pointer-events:none;opacity:.92}
+.htom{font-size:10px;color:#f1d3b0}
+.htom.back{color:#8fd8ac}
 .tomfly{position:fixed;z-index:70;font-size:28px;pointer-events:none;animation:tomfly .5s cubic-bezier(.3,.7,.4,1) forwards}
 @keyframes tomfly{from{transform:translate(var(--dx),var(--dy)) scale(1.6) rotate(-200deg);opacity:.9}to{transform:translate(0,0) scale(1) rotate(0)}}
-.tomsplat{position:fixed;z-index:70;width:64px;height:54px;background:url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 34'%3E%3Cpath fill='%23e8213f' d='M20 3c3 4 9 1 10 6s7 3 6 8-4 6-2 10-6 5-9 3-5 4-9 2-8-1-8-5-6-6-3-10 3-6 2-10 6-4 8-3 8-1z'/%3E%3Ccircle cx='6' cy='29' r='2' fill='%23e8213f'/%3E%3Ccircle cx='35' cy='4' r='1.6' fill='%23e8213f'/%3E%3Cpath fill='%23ff6b7d' d='M14 12c2-2 5-2 6 0-2 0-4 1-6 0z'/%3E%3C/svg%3E") center/contain no-repeat;pointer-events:none;animation:tomsplat .9s ease-out forwards}
+.tomsplat{position:fixed;z-index:70;width:64px;height:54px;background:url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 34'%3E%3Cpath fill='%236b3f1d' d='M20 3c3 4 9 1 10 6s7 3 6 8-4 6-2 10-6 5-9 3-5 4-9 2-8-1-8-5-6-6-3-10 3-6 2-10 6-4 8-3 8-1z'/%3E%3Ccircle cx='6' cy='29' r='2' fill='%236b3f1d'/%3E%3Ccircle cx='35' cy='4' r='1.6' fill='%236b3f1d'/%3E%3Cpath fill='%23a8703a' d='M14 12c2-2 5-2 6 0-2 0-4 1-6 0z'/%3E%3C/svg%3E") center/contain no-repeat;pointer-events:none;animation:tomsplat .9s ease-out forwards}
 @keyframes tomsplat{0%{transform:scale(.2);opacity:1}30%{transform:scale(1.15)}100%{transform:scale(1.05);opacity:0}}
 .calrow{display:flex;flex-wrap:wrap;align-items:center;gap:10px;justify-content:center;margin:4px 0 14px}
 .pccard .h2hcard{margin-top:30px}
 .kset.kopen{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:6px 10px}
 .kset.kopen summary{color:var(--ink)}
+.undobar{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:80;display:flex;align-items:center;gap:12px;background:#2a1a0c;border:1px solid #8a5a2b;color:#f1d3b0;border-radius:12px;padding:8px 10px 8px 14px;font-size:13px;box-shadow:0 8px 24px rgba(0,0,0,.5);white-space:nowrap;animation:rcin .25s ease}
 </style>
 </head>
 <body>
@@ -1900,7 +1903,7 @@ function applyNicknames(){
 const realName = pid => PLAYERS[pid]?.realName || PLAYERS[pid]?.name || pid;
 function canNickname(pid){
   const c = weekCostumes();
-  return c.gw !== null && c.crown.has(MYPID) && c.clown.has(pid);
+  return c.gw !== null && c.crown.has(MYPID) && c.spoon.has(pid);
 }
 async function setNickname(pid){
   if (!canNickname(pid)) return;
@@ -2015,25 +2018,42 @@ async function shareWanted(gw, btn){
   } finally { if (btn) btn.textContent = label; }
 }
 
-/* ---------- throw a tomato ---------- */
-// Tap a mate's pick once its game has kicked off to lob a tomato at it — one
-// per pick per thrower. Counts show on the pick, splats on their head.
+/* ---------- call it a shit pick (💩) ---------- */
+// Tap a mate's pick once picks are showing to call it shit — even before the
+// game. A few seconds to undo a mis-tap, then it stands. If the pick comes in
+// (it scores), the 💩 lands back on whoever threw it. Most 💩 stuck in a
+// finalised week = moron of the week (clown nose).
+// (Stored in the "tomatoes" collection — the name predates the poo.)
+function pooBackfired(gw, target, fid){
+  const f = gwFixtures(gw).find(x => x.id === +fid), res = f && fixtureResult(gw, f);
+  if (!res) return false;
+  const pk = effPick(gw, target, f);
+  return !!pk && pk.h !== null && pk.h !== undefined && Math.sign(pk.h - pk.a) === Math.sign(res.h - res.a);
+}
 function tomCount(gw, target, fid){
   let n = 0;
   for (const d of Object.values(TOMS)) if (+d.gw === +gw && d.hits?.[target + "_" + fid]) n++;
   return n;
 }
+// poos that stuck on them (picks that didn't come in)
 function tomTotal(gw, target){
   let n = 0;
-  for (const d of Object.values(TOMS)) if (+d.gw === +gw) for (const k of Object.keys(d.hits || {})) if (k.startsWith(target + "_")) n++;
+  for (const d of Object.values(TOMS)) if (+d.gw === +gw) for (const k of Object.keys(d.hits || {}))
+    if (k.startsWith(target + "_") && !pooBackfired(gw, target, k.slice(target.length + 1))) n++;
   return n;
+}
+// poos that came back on the thrower
+function tomBackfires(gw, thrower){
+  const d = TOMS[`gw${gw}_${thrower}`];
+  if (!d) return 0;
+  return Object.keys(d.hits || {}).filter(k => { const i = k.lastIndexOf("_"); return pooBackfired(gw, k.slice(0, i), k.slice(i + 1)); }).length;
 }
 function tomThrown(gw, target, fid){ return !!TOMS[`gw${gw}_${MYPID}`]?.hits?.[target + "_" + fid]; }
 function tomAnim(el){
   if (!el) return;
   const r = el.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
   const t = document.createElement("div");
-  t.className = "tomfly"; t.textContent = "🍅";
+  t.className = "tomfly"; t.textContent = "💩";
   t.style.left = (cx - 16) + "px"; t.style.top = (cy - 18) + "px";
   t.style.setProperty("--dx", (window.innerWidth / 2 - cx) + "px"); t.style.setProperty("--dy", (window.innerHeight - cy) + "px");
   document.body.appendChild(t);
@@ -2045,17 +2065,44 @@ function tomAnim(el){
     setTimeout(() => sp.remove(), 950);
   }, 480);
 }
+// a few seconds to undo a fat-fingered 💩 — after that it stands
+const POO_UNDO_MS = 8000;
+let POO_UNDO = null;
+function pooUndoBar(text){
+  document.querySelectorAll(".undobar").forEach(b => b.remove());
+  const b = document.createElement("div");
+  b.className = "undobar";
+  b.innerHTML = `<span>${esc(text)}</span><button class="btn btn-sm" onclick="undoPoo()">↶ Undo</button>`;
+  document.body.appendChild(b);
+  setTimeout(() => b.remove(), POO_UNDO_MS);
+}
+async function undoPoo(){
+  const u = POO_UNDO;
+  document.querySelectorAll(".undobar").forEach(b => b.remove());
+  if (!u || Date.now() - u.at > POO_UNDO_MS) return;
+  POO_UNDO = null;
+  const hits = { ...(TOMS[u.id]?.hits || {}) }; delete hits[u.key];
+  TOMS[u.id] = { gw: u.gw, pid: MYPID, hits };
+  renderAll();
+  try { await DB.collection("tomatoes").doc(u.id).set({ gw: u.gw, pid: MYPID, hits }); } catch(e){ console.warn("poo not saved", e); }
+}
 async function throwTomato(gw, target, fid, el){
   if (target === MYPID || !PLAYERS[target]) return;
   const f = gwFixtures(gw).find(x => x.id === fid);
-  if (!f || !kickedOffLive(f)) return;
-  if (tomThrown(gw, target, fid)) return showToast({ fid: 0, title: "🍅 Already splatted", lines: [`You've hit ${(PLAYERS[target].name || "").split(" ")[0]}'s pick on that one.`] });
+  if (!f || !picksShown(gw, f, MYPID)) return;
+  const id = `gw${gw}_${MYPID}`, key = target + "_" + fid, who = (PLAYERS[target].name || "").split(" ")[0];
+  if (tomThrown(gw, target, fid)){
+    if (POO_UNDO && POO_UNDO.id === id && POO_UNDO.key === key && Date.now() - POO_UNDO.at < POO_UNDO_MS) return undoPoo();
+    return showToast({ fid: 0, title: "💩 Already called", lines: [`You've called ${who}'s pick shit. No take-backs.`] });
+  }
   tomAnim(el);
-  const id = `gw${gw}_${MYPID}`, hits = { ...(TOMS[id]?.hits || {}), [target + "_" + fid]: true };
+  POO_UNDO = { id, key, gw, at: Date.now() };
+  pooUndoBar(`💩 You called ${who}'s pick shit`);
+  const hits = { ...(TOMS[id]?.hits || {}), [key]: true };
   TOMS[id] = { gw, pid: MYPID, hits };
   setTimeout(() => renderAll(), 600);
   try { await DB.collection("tomatoes").doc(id).set({ gw, pid: MYPID, hits }); }
-  catch(e){ console.warn("tomato not saved", e); }
+  catch(e){ console.warn("poo not saved", e); }
 }
 
 /* ---------- the Monkey as a ghost player ---------- */
@@ -2362,14 +2409,24 @@ function pickMsg(cat, builtins, seed, subs, pid){
 // Last finalised week: the winner wears a crown and the wooden spoon a clown
 // nose — on every head of theirs in the app — until the next week is finalised.
 let COSTUME_CACHE = { key: null, v: null };
+// Moron of the week: whoever had the most 💩 stick to their picks (ones that
+// didn't come in) in a gameweek. Ties share it; no 💩 thrown, no moron.
+function moronsOf(gw){
+  const g = GAMEWEEKS["gw" + gw];
+  if (!g?.table) return { pids: [], n: 0 };
+  const c = g.table.map(r => ({ pid: r.pid, n: tomTotal(gw, r.pid) }));
+  const n = Math.max(0, ...c.map(x => x.n));
+  return { pids: n ? c.filter(x => x.n === n).map(x => x.pid) : [], n };
+}
 function weekCostumes(){
-  const key = Object.keys(GAMEWEEKS).length + ":" + Object.values(GAMEWEEKS).filter(g => g.finalized).length;
+  const key = Object.keys(GAMEWEEKS).length + ":" + Object.values(GAMEWEEKS).filter(g => g.finalized).length + ":" + Object.values(TOMS).reduce((a, d) => a + Object.keys(d.hits || {}).length, 0);
   if (COSTUME_CACHE.key === key) return COSTUME_CACHE.v;
-  const w = finalisedWeeks(), g = w[w.length - 1], v = { crown: new Set(), clown: new Set(), gw: g?.gw ?? null };
+  const w = finalisedWeeks(), g = w[w.length - 1], v = { crown: new Set(), clown: new Set(), spoon: new Set(), gw: g?.gw ?? null };
   if (g){
     (g.winners?.length ? g.winners : g.table.filter(r => r.rank === 1)).forEach(x => v.crown.add(x.pid));
     const max = Math.max(...g.table.map(r => r.rank || 1));
-    if (max > 1) g.table.filter(r => r.rank === max).forEach(x => v.clown.add(x.pid));
+    if (max > 1) g.table.filter(r => r.rank === max).forEach(x => v.spoon.add(x.pid));
+    moronsOf(g.gw).pids.forEach(p => v.clown.add(p));
   }
   COSTUME_CACHE = { key, v };
   return v;
@@ -2381,7 +2438,7 @@ function avatarImg(pid, cls){
   const c = weekCostumes(), owes = KITTY_BAL && KITTY_BAL[pid] < 0;
   const crown = c.crown.has(pid), clown = c.clown.has(pid) && !crown;
   if (!owes && !crown && !clown) return img;
-  const tip = [crown ? `GW ${c.gw} champion` : "", clown ? `GW ${c.gw} wooden spoon` : "", owes ? `owes the kitty ${fmtMoney(-KITTY_BAL[pid])}` : ""].filter(Boolean).join(" · ");
+  const tip = [crown ? `GW ${c.gw} champion` : "", clown ? `GW ${c.gw} moron of the week` : "", owes ? `owes the kitty ${fmtMoney(-KITTY_BAL[pid])}` : ""].filter(Boolean).join(" · ");
   // in the red with the kitty: IOU stamp until they pay up
   return `<span class="iouwrap${/ava-th|ava-h2h|ava-pc/.test(cls || "") ? " blk" : ""}" title="${tip}">${img}${crown ? '<span class="hat">👑</span>' : ""}${clown ? '<span class="cnose"></span>' : ""}${owes ? '<b class="iou">IOU</b>' : ""}</span>`;
 }
@@ -2874,6 +2931,11 @@ function recapSlides(gw){
         ${gw === latestFinalGw() && losers.some(l => canNickname(l.pid)) ? `<div class="nagbtns" style="justify-content:center">${losers.filter(l => canNickname(l.pid)).map(l => `<button class="btn btn-gold" onclick="setNickname('${esc(l.pid)}')">✍️ Rename ${esc(realName(l.pid).split(" ")[0])} for the week</button>`).join("")}</div>` : ""}`,
       after: () => flushFace("rc-spoon", losers.map(l => l.pid)) });
   }
+  const mo = moronsOf(gw);
+  if (mo.pids.length) slides.push({ html: `<div class="rc-lbl">🤡 Moron of the week</div><div class="rc-face">${mo.pids.map(p => avatarImg(p, "ava-pc") || '<div class="pc-blank">🤡</div>').join("")}</div>
+      <div class="rc-big red">${mo.pids.map(p => esc(p === MYPID ? "You" : PLAYERS[p]?.name || nameOfAny(p))).join(" & ")}</div>
+      <div class="rc-sub">${mo.n} 💩 stuck to ${mo.pids.length === 1 && mo.pids[0] === MYPID ? "your" : "their"} picks</div>
+      <p class="rc-msg">Clown nose on, all week. The lads have spoken.</p>` });
   if (typeof monkeySlide === "function"){ const m = monkeySlide(gw); if (m) slides.push(m); }
   if (lmsCardData(gw)) slides.push({ html: `<div class="rc-lbl">🪓 Last Man Standing · GW ${gw}</div><div style="margin-top:14px">${lmsTrapHtml(lmsState(), { force: true })}</div>`, d: 7 });
   const me = t.find(r => r.pid === MYPID);
@@ -4715,21 +4777,21 @@ function renderPredict(){
     // table has separated — otherwise everyone ties on rank 1 and all get gold
     const separated = wkRows.some(r => r.rank > 1);
     const showMedals = separated && (inPlay || !!GAMEWEEKS["gw"+gw]?.finalized);
-    const splat = pid => revealed && tomTotal(gw, pid) ? `<span class="hsplat" title="${tomTotal(gw, pid)} tomatoes this week"></span>` : "";
+    const splat = pid => revealed && (tomTotal(gw, pid) || tomBackfires(gw, pid)) ? `<span class="hsplat" title="${tomTotal(gw, pid)} shit picks called on them${tomBackfires(gw, pid) ? ` · ${tomBackfires(gw, pid)} of their own 💩 came back` : ""}"></span>` : "";
     const statFor = pid => {
       if (!anyRes || !revealed) return "";
       const r = wkRows.find(x => x.pid === pid);
       if (!r) return "";
       const mark = dead.has(pid) ? "💀"
         : showMedals ? (r.rank===1 ? "🥇" : r.rank===2 ? "🥈" : r.rank===3 ? "🥉" : "") : "";
-      const tt = tomTotal(gw, pid);
-      return `<div class="hstat ${dead.has(pid)?"hdead":""}">${r.pts} ${mark}${tt ? ` <span class="htom">🍅${tt}</span>` : ""}</div>`;
+      const tt = tomTotal(gw, pid), tb = tomBackfires(gw, pid);
+      return `<div class="hstat ${dead.has(pid)?"hdead":""}">${r.pts} ${mark}${tt ? ` <span class="htom">💩${tt}</span>` : ""}${tb ? ` <span class="htom back" title="called a shit pick that came in">↩💩${tb}</span>` : ""}</div>`;
     };
     if (phase !== "pre" && fx.some(f => fixtureResultLive(gw, f))) html += hintHtml("scores", "Tap any score for scorers, cards &amp; the clock");
     // once picks are revealed your own pick is a lozenge in its own pinned
     // column, exactly like everyone else's; the fixture cell keeps the score
     const youCol = revealed && !out;
-    const lozenge = (p, eff, tn, mine) => {
+    const lozenge = (p, eff, tn, mine, tb) => {
       let cls = "pts-none", star = false, mk = !!p?.monkey;
       const txt = p && p.h !== null && p.h !== undefined ? `${p.h}–${p.a}` : "—";
       if (txt !== "—" && eff){
@@ -4739,7 +4801,7 @@ function renderPredict(){
       }
       // fixed-width lozenge, centred on the row; the exact-score star
       // overlays above it without shifting the layout
-      return `<span class="pickcell" ${mk ? 'title="no pick in — the Monkey picked this"' : ""}>${mk?'<span class="pmonk">🐒</span>':""}${star?'<span class="pstar">★</span>':""}<span class="ptsbadge ${cls} ${mk?"pk-monkey":""}">${txt}</span>${tn ? `<span class="ptom ${mine ? "mine" : ""}">🍅${tn}</span>` : ""}</span>`;
+      return `<span class="pickcell" ${mk ? 'title="no pick in — the Monkey picked this"' : ""}>${mk?'<span class="pmonk">🐒</span>':""}${star?'<span class="pstar">★</span>':""}<span class="ptsbadge ${cls} ${mk?"pk-monkey":""}">${txt}</span>${tn ? `<span class="ptom ${mine ? "mine" : ""} ${tb ? "back" : ""}" title="${tb ? "it came in — the 💩 went back on whoever threw it" : "called a shit pick"}">💩${tn}${tb ? "↩" : ""}</span>` : ""}</span>`;
     };
     html += `<div class="predgrid-wrap"><table class="predgrid stk ${youCol ? "hasyou" : ""}">
       <tr>${youCol ? `<th class="colme"></th><th class="colyou">${faceOrDead(MYPID, "ava-th", dead.has(MYPID))}${splat(MYPID)}You${statFor(MYPID)}</th>`
@@ -4786,11 +4848,11 @@ function renderPredict(){
             : res ? `<div class="subrow ft tapscore" onclick="showFacts(${f.id})"><span class="sub-l">Pred<span class="lbl-x">iction</span></span>${chip(pk.h)}<span class="sdash">–</span>${chip(pk.a)}<span class="sub-r">${marker}</span></div>`
             : lv ? `<div class="subrow live tapscore" onclick="showFacts(${f.id})"><span class="sub-l">Pred<span class="lbl-x">iction</span></span>${chip(pk.h)}<span class="sdash">–</span>${chip(pk.a)}<span class="sub-r">${marker}</span></div>`
             : `<span class="ko">${fmtKo(f.kickoff)}</span>`}
-        </td>${youCol ? `<td class="colyou ${swap ? "tapcell" : ""}" ${swap ? `onclick="showFacts(${f.id})"` : ""}>${ko ? lozenge(effPick(gw, MYPID, f), eff, tomCount(gw, MYPID, f.id)) : `<span class="pk-open" title="still open — change it on the left until kick-off">✎ open</span>`}</td>` : ""}`;
+        </td>${youCol ? `<td class="colyou ${swap ? "tapcell" : ""}" ${swap ? `onclick="showFacts(${f.id})"` : ""}>${ko ? lozenge(effPick(gw, MYPID, f), eff, tomCount(gw, MYPID, f.id), false, pooBackfired(gw, MYPID, f.id)) : `<span class="pk-open" title="still open — change it on the left until kick-off">✎ open</span>`}</td>` : ""}`;
       for (const [pid] of others){
         const opk = preds[pid]?.picks?.[f.id];
         if (picksShown(gw, f, MYPID)){
-          html += `<td class="tomcell" onclick="throwTomato(${gw}, '${esc(pid)}', ${f.id}, this)" title="tap to throw a tomato at this pick">${lozenge(effPick(gw, pid, f), eff, tomCount(gw, pid, f.id), tomThrown(gw, pid, f.id))}</td>`;
+          html += `<td class="tomcell" onclick="throwTomato(${gw}, '${esc(pid)}', ${f.id}, this)" title="tap to call it a shit pick">${lozenge(effPick(gw, pid, f), eff, tomCount(gw, pid, f.id), tomThrown(gw, pid, f.id), pooBackfired(gw, pid, f.id))}</td>`;
         } else {
           html += `<td>${opk ? '<span class="tick-ok">✓</span>' : '<span class="tick-no">—</span>'}</td>`;
         }
@@ -4801,7 +4863,7 @@ function renderPredict(){
     if (openFx.length && others.length) html += `<p class="faint" style="margin-top:8px">${lockByGame()
       ? "✓ = they've predicted that game — scores show at kick-off. No pick by kick-off and the 🐒 Monkey picks for you."
       : "✓ = they've predicted that game — everyone's picks show at the first kick-off. Anything not picked by then, the 🐒 Monkey picks."}${revealed ? "" : " Scroll sideways to see everyone — your picks stay put."}</p>`;
-    if (revealed && others.length) html += `<p class="faint" style="margin-top:${openFx.length ? 2 : 8}px">🍅 Tap a mate's pick to throw a tomato at it.</p>`;
+    if (revealed && others.length) html += `<p class="faint" style="margin-top:${openFx.length ? 2 : 8}px">💩 Tap a mate's pick to call it shit. If it comes in, it lands on you. Most 💩 by the end of the week = 🤡 moron of the week.</p>`;
   }
   if (fx.length && !out && !locked){
     // green "saved" state when what's typed matches what's stored, so nobody
