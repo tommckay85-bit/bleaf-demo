@@ -2269,16 +2269,17 @@ function kittyQuickStartHtml(open){
     <div class="cfgrow" style="margin-top:8px"><button class="btn btn-gold" onclick="kittyQuickStart()">🚀 ${kittyOn() ? "Reset opening balances" : "Start the kitty"}</button></div>`;
   return open ? `<div class="kbank" style="margin:10px 0"><b>🚀 Quick start</b><p class="faint" style="margin:4px 0 8px">Gives every active player the same opening balance from the gameweek you pick.</p>${body}</div>`
     : `<details class="kset kopen"><summary>✏️ <b>Opening balance: ${fmtMoney(cur ?? 0)} each from GW ${KITTY.startGw}</b> — tap to change</summary>
-        <p class="faint" style="margin:4px 0 8px">Changing it replaces everyone's opening balance — top-ups, pay-outs and weekly stakes stay as they are. For one person, use <b>Set…</b> next to their name.</p>${body}</details>`;
+        <p class="faint" style="margin:4px 0 8px">This overwrites everyone's starting point: the opening balance is replaced and any <b>Set…</b> corrections are cleared. Top-ups, pay-outs and weekly stakes stay as they are.</p>${body}</details>`;
 }
 async function kittyQuickStart(){
   const startGw = +($("kq-start")?.value || 0) || null, amt = round2(+($("kq-amt")?.value || 0));
   if (!startGw) return;
   const who = Object.entries(PLAYERS).filter(([, p]) => p.active !== false).map(([pid]) => pid);
   const lmsNo = LMS.round ? (LMS.round.no || 1) : null, lmsOn = !!$("kq-lms")?.checked;
-  if (!confirm(`Kitty from GW ${startGw}: everyone (${who.length} players) starts on ${fmtMoney(amt)}${lmsNo !== null ? lmsOn ? `, and Last Man round ${lmsNo} counts as already paid` : `, and Last Man round ${lmsNo}'s buy-in comes out of the kitty` : ""}.${(KITTY.entries || []).some(e => e.kind === "start") ? "\n\nThis replaces the opening balances set before." : ""}`)) return;
+  const nAdj = (KITTY.entries || []).filter(e => e.kind === "adjust").length;
+  if (!confirm(`Kitty from GW ${startGw}: everyone (${who.length} players) starts on ${fmtMoney(amt)}${lmsNo !== null ? lmsOn ? `, and Last Man round ${lmsNo} counts as already paid` : `, and Last Man round ${lmsNo}'s buy-in comes out of the kitty` : ""}.${(KITTY.entries || []).some(e => e.kind === "start") || nAdj ? `\n\nThis overwrites the old opening balances${nAdj ? ` and clears ${nAdj} manual correction${nAdj > 1 ? "s" : ""} (Set…)` : ""}. Top-ups, pay-outs and weekly stakes stay.` : ""}`)) return;
   const at = Date.now();
-  const entries = (KITTY.entries || []).filter(e => e.kind !== "start")
+  const entries = (KITTY.entries || []).filter(e => e.kind !== "start" && e.kind !== "adjust")
     .concat(who.map((pid, i) => ({ id: "s" + at.toString(36) + i, pid, amt, kind: "start", note: "Opening balance", at })));
   let lmsPaid = (KITTY.lmsPaid || []).filter(n => n !== lmsNo);
   if (lmsNo !== null && lmsOn) lmsPaid.push(lmsNo);
