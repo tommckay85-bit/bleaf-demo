@@ -1434,7 +1434,7 @@ function monkeyPick(pid, fid){
 // locked without one (only when that week's picks have loaded).
 // The Monkey only exists from the gameweek it arrived (or the one set in
 // Admin → Settings) — no made-up history for the weeks before.
-const MONKEY_LAUNCH = Date.parse("2026-12-13T08:00:00Z");
+const MONKEY_LAUNCH = Date.parse("2026-12-12T00:00:00Z"); // joins from GW15
 function monkeyFromGw(){
   if (CONFIG.monkeyFrom !== null && CONFIG.monkeyFrom !== undefined && CONFIG.monkeyFrom !== "" && Number.isFinite(+CONFIG.monkeyFrom)) return +CONFIG.monkeyFrom;
   const g = allGws().find(x => { const d = gwDeadline(x); return d && d.getTime() >= MONKEY_LAUNCH; });
@@ -4305,6 +4305,22 @@ function lmsPickOf(pid, gw){
   const p = LMS_PICKS[`${LMS.round?.id}_gw${gw}_${pid}`];
   return p && p.team != null ? +p.team : null;
 }
+// From GW16 on (weeks that hadn't started when this went in), missing the
+// first kick-off means the Monkey picks for you: a random team you haven't
+// used this round, fixed for that player and week, locked like any pick.
+let LMS_MONKEY_LAUNCH = Date.parse("2026-12-13T12:00:00Z");
+function lmsMonkeyOn(gw){
+  const d = gwDeadline(gw);
+  return monkeyOn(gw) && !!d && d.getTime() >= LMS_MONKEY_LAUNCH && gwLocked(gw);
+}
+function lmsMonkeyTeam(pid, gw){ return lmsMonkeyTeamRaw(pid, gw, lmsUsedTeams(pid, gw)); }
+// the pick as it counts (their own, or the Monkey's)
+function lmsEffPick(pid, gw){
+  const own = lmsPickOf(pid, gw);
+  if (own !== null) return { team: own, monkey: false };
+  if (lmsMonkeyOn(gw)){ const t = lmsMonkeyTeam(pid, gw); if (t !== null) return { team: t, monkey: true }; }
+  return { team: null, monkey: false };
+}
 function lmsTeamFixture(gw, team){
   return gwFixtures(gw).filter(f => f.h === team || f.a === team)
     .sort((a,b) => String(a.kickoff).localeCompare(String(b.kickoff)))[0] || null;
@@ -4356,9 +4372,9 @@ function lmsState(){
       const res = {};
       let known = true;
       for (const pid of alive){
-        const team = lmsPickOf(pid, gw);
+        const ep = lmsEffPick(pid, gw), team = ep.team;
         const outcome = team === null ? (lmsLateOpen(gw, pid) ? "pending" : "nopick") : lmsOutcome(gw, team);
-        res[pid] = { team, outcome };
+        res[pid] = { team, outcome, monkey: ep.monkey };
         if (outcome === "pending") known = false;
       }
       const wk = { gw, res, done: known, reprieve: false };
@@ -4394,13 +4410,28 @@ function lmsLateGw(){
   return gws.length ? gws[gws.length - 1] : null;
 }
 function lmsLateOpen(gw, pid){
+  if (lmsMonkeyOn(gw)) return false; // the Monkey's already picked for anyone who forgot
   return !!LMS.round && gw === lmsLateGw() && (LMS.round.entrants || []).includes(pid);
 }
 function lmsUsedTeams(pid, exceptGw){
   const used = {};
   for (const p of Object.values(LMS_PICKS))
     if (p.round === LMS.round?.id && p.pid === pid && p.gw !== exceptGw && p.team != null) used[+p.team] = p.gw;
+  // teams the Monkey picked for you in earlier weeks count as used too
+  const r = LMS.round;
+  if (r) for (const g of allGws()) {
+    if (g < r.startGw || g >= (exceptGw ?? Infinity)) continue;
+    if (lmsPickOf(pid, g) === null && lmsMonkeyOn(g)){ const t = lmsMonkeyTeamRaw(pid, g, used); if (t !== null) used[t] = g; }
+  }
   return used;
+}
+// (the Monkey's choice given the teams already used before that week)
+function lmsMonkeyTeamRaw(pid, gw, used){
+  const teams = [...new Set(gwFixtures(gw).flatMap(f => [f.h, f.a]))].filter(t => used[t] === undefined).sort((a, b) => a - b);
+  if (!teams.length) return null;
+  let h = 2166136261;
+  for (const c of `lms:${LMS.round?.id}:${pid}:${gw}`){ h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); }
+  return teams[(h >>> 0) % teams.length];
 }
 async function saveLmsPick(gw, team){
   const st = lmsState();
@@ -4441,7 +4472,7 @@ function lmsFieldHtml(st){
     if (!pick) return `<td></td>`;
     if (pick.team === null && pick.outcome === "pending") return hidden(null);
     const cls = pick.outcome === "win" || pick.outcome === "void" ? "lc-win" : pick.outcome === "pending" ? "lc-pend" : "lc-dead";
-    return `<td><span class="lc ${cls}" title="GW ${gw}: ${pick.team === null ? "no pick" : esc(teamName(pick.team))} — ${LMS_WORD[pick.outcome]}">${pick.team === null ? "✗" : esc(teamShort(pick.team))}</span></td>`;
+    return `<td><span class="lc ${cls}" title="GW ${gw}: ${pick.team === null ? "no pick" : esc(teamName(pick.team))}${pick.monkey ? " (picked by the Monkey)" : ""} — ${LMS_WORD[pick.outcome]}">${pick.monkey ? "🐒" : ""}${pick.team === null ? "✗" : esc(teamShort(pick.team))}</span></td>`;
   };
   const row = pid => {
     const o = st.out[pid], pi = lmsPutIn(pid);
@@ -4477,7 +4508,7 @@ function lmsPickPanel(gw, late){
   const mine = lmsPickOf(MYPID, gw), used = lmsUsedTeams(MYPID, gw);
   const lockedIn = late && mine !== null; // once the week's started a pick is final
   let html = `<div class="panel ${late ? "lmslate" : ""}"><h2>Your pick · GW ${gw}${late ? ` <span class="tag" style="color:var(--gold)">under way</span>` : ""}</h2>
-    <p class="faint" style="margin-bottom:10px">Pick one team to <b>win</b>. Draw or defeat and you're out. Each team once per round. ${late ? "The week's started and you haven't picked — you can still choose from the games that <b>haven't kicked off</b>, but once you pick it's locked." : "Switch as often as you like until the first kick-off of the week — then it's locked. Forget, and you can still pick from games that haven't kicked off."}${mine !== null ? ` You're on <b style="color:var(--gold)">${esc(teamName(mine))}</b>${lockedIn ? " — locked in." : " — tap another to switch."}` : ""}</p>
+    <p class="faint" style="margin-bottom:10px">Pick one team to <b>win</b>. Draw or defeat and you're out. Each team once per round. ${late ? "The week's started and you haven't picked — you can still choose from the games that <b>haven't kicked off</b>, but once you pick it's locked." : `Switch as often as you like until the first kick-off of the week — then it's locked. ${monkeyOn(gw) && (gwDeadline(gw)?.getTime() || 0) >= LMS_MONKEY_LAUNCH ? "Forget, and the 🐒 Monkey picks a team for you." : "Forget, and you can still pick from games that haven't kicked off."}`}${mine !== null ? ` You're on <b style="color:var(--gold)">${esc(teamName(mine))}</b>${lockedIn ? " — locked in." : " — tap another to switch."}` : ""}</p>
     <div class="lmsgrid">`;
   for (const f of gwFixtures(gw)){
     const gone = kickedOffLive(f) || lockedIn;
@@ -4527,7 +4558,7 @@ function renderLms(){
   // my pick
   const meIn = st.entrants.includes(MYPID), meOut = st.out[MYPID];
   if (meIn && meOut){
-    html += `<div class="banner err">💀 You're out — GW ${meOut.gw}: ${meOut.team === null ? "no pick in time" : `${esc(teamName(meOut.team))} ${LMS_WORD[meOut.outcome]}`}. Spectator mode.</div>`;
+    html += `<div class="banner err">💀 You're out — GW ${meOut.gw}: ${meOut.team === null ? "no pick in time" : `${esc(teamName(meOut.team))}${meOut.monkey ? " (the Monkey's pick)" : ""} ${LMS_WORD[meOut.outcome]}`}. Spectator mode.</div>`;
   } else if (meIn && !st.winners && (st.pickGw !== null || lmsLateGw() !== null)){
     const lateGw = lmsLateGw();
     const lm = lateGw !== null ? lmsPickOf(MYPID, lateGw) : null;

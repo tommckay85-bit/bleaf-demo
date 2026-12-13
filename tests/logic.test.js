@@ -495,7 +495,7 @@ LMS_PICKS = {};
 P(1,'tom',1); P(1,'dave',4); P(1,'sam',5);          // gaz: no pick
 P(2,'tom',5); P(2,'sam',9);`);
 let ls = runJ('lmsState()');
-assert.deepStrictEqual(ls.out.dave, { gw:1, team:4, outcome:'draw' }, 'a draw knocks you out');
+assert.deepStrictEqual(ls.out.dave, { gw:1, team:4, outcome:'draw', monkey:false }, 'a draw knocks you out');
 assert.strictEqual(ls.out.gaz.outcome, 'nopick', 'no pick knocks you out');
 assert.deepStrictEqual([ls.out.sam.gw, ls.out.sam.outcome], [2,'lose'], 'a defeat knocks you out');
 assert.deepStrictEqual(ls.winners, ['tom'], 'last one standing wins');
@@ -700,6 +700,22 @@ assert.strictEqual(run('lmsLateGw()'), null);
 lst = runJ('lmsState()');
 assert.ok(lst.brink.sam && lst.brink.sam.outcome === 'nopick', 'no pick by the last kick-off = going out');
 run(`FEED.fixtures.filter(f => f.gw === 3).forEach(f => { f.kickoff = f._ko; delete f._ko; }); LMS = { enabled:false, buyIn:5, round:null, history:[] }; LMS_PICKS = {}`);
+// from GW16: no pick at the first kick-off = the Monkey picks a team for you (locked, unused, fixed)
+run(`GAMEWEEKS = {}; MYPID = 'sam'; CONFIG.monkey = true; CONFIG.monkeyFrom = 1; LMS_MONKEY_LAUNCH = 0;
+PLAYERS = { tom:{ name:'Tom', active:true }, sam:{ name:'Sam', active:true }, dave:{ name:'Dave', active:true } };
+FEED.fixtures.filter(f => f.gw === 3).forEach((f, i) => { f._koX = f.kickoff; f.kickoff = new Date(Date.now() + (i === 0 ? -3600e3 : (i + 1) * 3600e3)).toISOString(); });
+LMS = { enabled:true, buyIn:5, history:[], round:{ id:'rM', no:1, startGw:2, entrants:['tom','sam','dave'], paid:{} } };
+LMS_PICKS = { rM_gw2_sam:{ round:'rM', gw:2, pid:'sam', team:5 }, rM_gw2_tom:{ round:'rM', gw:2, pid:'tom', team:5 }, rM_gw2_dave:{ round:'rM', gw:2, pid:'dave', team:5 }, rM_gw3_tom:{ round:'rM', gw:3, pid:'tom', team:1 } };`);
+const lmk = runJ(`lmsEffPick('sam', 3)`);
+assert.ok(lmk.monkey && lmk.team !== null, 'sam forgot GW3: the Monkey picked (' + JSON.stringify(lmk) + ')');
+assert.notStrictEqual(lmk.team, 5, "the Monkey never picks a team sam's already used");
+assert.deepStrictEqual(runJ(`lmsEffPick('sam', 3)`), lmk, 'same pick every time');
+assert.strictEqual(runJ(`lmsEffPick('tom', 3)`).monkey, false, "tom's own pick stands");
+assert.strictEqual(run(`lmsLateOpen(3, 'sam')`), false, 'no late picking — the Monkey has it');
+assert.ok(run('lmsFieldHtml(lmsState())').includes('🐒'), 'field marks the Monkey pick');
+run(`LMS_MONKEY_LAUNCH = Date.parse("2099-01-01T00:00:00Z")`);
+assert.strictEqual(runJ(`lmsEffPick('sam', 3)`).monkey, false, 'weeks before the Last Man Monkey arrived are untouched');
+run(`FEED.fixtures.filter(f => f.gw === 3).forEach(f => { f.kickoff = f._koX; delete f._koX; }); LMS = { enabled:false, buyIn:5, round:null, history:[] }; LMS_PICKS = {}; CONFIG.monkey = false; delete CONFIG.monkeyFrom; LMS_MONKEY_LAUNCH = Date.parse("2026-12-13T12:00:00Z")`);
 console.log('LMS PER-GAME LOCK TESTS PASSED');
 
 // --- LMS nudge waits until the current week is over ---
