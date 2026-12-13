@@ -798,7 +798,6 @@ tr.ghostrow td{opacity:.6;font-style:normal;border-top:1px dashed var(--line)}
 .pccard .h2hcard{margin-top:30px}
 .kset.kopen{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:6px 10px}
 .kset.kopen summary{color:var(--ink)}
-.undobar{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:80;display:flex;align-items:center;gap:12px;background:#2a1a0c;border:1px solid #8a5a2b;color:#f1d3b0;border-radius:12px;padding:8px 10px 8px 14px;font-size:13px;box-shadow:0 8px 24px rgba(0,0,0,.5);white-space:nowrap;animation:rcin .25s ease}
 </style>
 </head>
 <body>
@@ -2023,7 +2022,7 @@ async function shareWanted(gw, btn){
 
 /* ---------- call it a shit pick (💩) ---------- */
 // Tap a mate's pick once picks are showing to call it shit — even before the
-// game. A few seconds to undo a mis-tap, then it stands. If the pick comes in
+// game. Tap it again to take it back, up to full time. If the pick comes in
 // (it scores), the 💩 lands back on whoever threw it. Most 💩 stuck in a
 // finalised week = moron of the week (MORON stamp on their head).
 // (Stored in the "tomatoes" collection — the name predates the poo.)
@@ -2068,39 +2067,21 @@ function tomAnim(el){
     setTimeout(() => sp.remove(), 950);
   }, 480);
 }
-// a few seconds to undo a fat-fingered 💩 — after that it stands
-const POO_UNDO_MS = 8000;
-let POO_UNDO = null;
-function pooUndoBar(text){
-  document.querySelectorAll(".undobar").forEach(b => b.remove());
-  const b = document.createElement("div");
-  b.className = "undobar";
-  b.innerHTML = `<span>${esc(text)}</span><button class="btn btn-sm" onclick="undoPoo()">↶ Undo</button>`;
-  document.body.appendChild(b);
-  setTimeout(() => b.remove(), POO_UNDO_MS);
-}
-async function undoPoo(){
-  const u = POO_UNDO;
-  document.querySelectorAll(".undobar").forEach(b => b.remove());
-  if (!u || Date.now() - u.at > POO_UNDO_MS) return;
-  POO_UNDO = null;
-  const hits = { ...(TOMS[u.id]?.hits || {}) }; delete hits[u.key];
-  TOMS[u.id] = { gw: u.gw, pid: MYPID, hits };
-  renderAll();
-  try { await DB.collection("tomatoes").doc(u.id).set({ gw: u.gw, pid: MYPID, hits }); } catch(e){ console.warn("poo not saved", e); }
-}
 async function throwTomato(gw, target, fid, el){
   if (target === MYPID || !PLAYERS[target]) return;
   const f = gwFixtures(gw).find(x => x.id === fid);
   if (!f || !picksShown(gw, f, MYPID)) return;
   const id = `gw${gw}_${MYPID}`, key = target + "_" + fid, who = (PLAYERS[target].name || "").split(" ")[0];
   if (tomThrown(gw, target, fid)){
-    if (POO_UNDO && POO_UNDO.id === id && POO_UNDO.key === key && Date.now() - POO_UNDO.at < POO_UNDO_MS) return undoPoo();
-    return showToast({ fid: 0, title: "💩 Already called", lines: [`You've called ${who}'s pick shit. No take-backs.`] });
+    // tap again to take it back — until full time (no dodging a backfire)
+    if (fixtureResult(gw, f)) return showToast({ fid: 0, title: "💩 Too late", lines: [`It's full time — you're stuck with calling ${who}'s pick shit.`] });
+    const left = { ...(TOMS[id]?.hits || {}) }; delete left[key];
+    TOMS[id] = { gw, pid: MYPID, hits: left };
+    renderAll();
+    try { await DB.collection("tomatoes").doc(id).set({ gw, pid: MYPID, hits: left }); } catch(e){ console.warn("poo not saved", e); }
+    return;
   }
   tomAnim(el);
-  POO_UNDO = { id, key, gw, at: Date.now() };
-  pooUndoBar(`💩 You called ${who}'s pick shit`);
   const hits = { ...(TOMS[id]?.hits || {}), [key]: true };
   TOMS[id] = { gw, pid: MYPID, hits };
   setTimeout(() => renderAll(), 600);
@@ -4859,7 +4840,7 @@ function renderPredict(){
       for (const [pid] of others){
         const opk = preds[pid]?.picks?.[f.id];
         if (picksShown(gw, f, MYPID)){
-          html += `<td class="tomcell" onclick="throwTomato(${gw}, '${esc(pid)}', ${f.id}, this)" title="tap to call it a shit pick">${lozenge(effPick(gw, pid, f), eff, tomCount(gw, pid, f.id), tomThrown(gw, pid, f.id), pooBackfired(gw, pid, f.id))}</td>`;
+          html += `<td class="tomcell" onclick="throwTomato(${gw}, '${esc(pid)}', ${f.id}, this)" title="tap to call it a shit pick — tap again to take it back">${lozenge(effPick(gw, pid, f), eff, tomCount(gw, pid, f.id), tomThrown(gw, pid, f.id), pooBackfired(gw, pid, f.id))}</td>`;
         } else {
           html += `<td>${opk ? '<span class="tick-ok">✓</span>' : '<span class="tick-no">—</span>'}</td>`;
         }
@@ -4870,7 +4851,7 @@ function renderPredict(){
     if (openFx.length && others.length) html += `<p class="faint" style="margin-top:8px">${lockByGame()
       ? "✓ = they've predicted that game — scores show at kick-off. No pick by kick-off and the 🐒 Monkey picks for you."
       : "✓ = they've predicted that game — everyone's picks show at the first kick-off. Anything not picked by then, the 🐒 Monkey picks."}${revealed ? "" : " Scroll sideways to see everyone — your picks stay put."}</p>`;
-    if (revealed && others.length) html += `<p class="faint" style="margin-top:${openFx.length ? 2 : 8}px">💩 Tap a mate's pick to call it shit. If it comes in, it lands on you. Most 💩 by the end of the week = MORON of the week.</p>`;
+    if (revealed && others.length) html += `<p class="faint" style="margin-top:${openFx.length ? 2 : 8}px">💩 Tap a mate's pick to call it shit (tap again to take it back, up to full time). If it comes in, it lands on you. Most 💩 by the end of the week = MORON of the week.</p>`;
   }
   if (fx.length && !out && !locked){
     // green "saved" state when what's typed matches what's stored, so nobody

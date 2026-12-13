@@ -62,8 +62,8 @@ league with your mates. No app to install — it runs in the browser from GitHub
     to their picks) a red MORON stamp on every head of theirs until the next week is finalised —
     and the winner can **rename the wooden spoon** for the week (needs the `nicknames` rules block).
   - *💩 Shit pick*: tap a mate's pick once picks are showing (even before the game) to call it
-    shit — counts on the pick, a splat on their head; mis-tapped? Undo within a few seconds,
-    then it stands. If the pick comes in, the 💩 lands back on whoever threw it (needs the `tomatoes`
+    shit — counts on the pick, a splat on their head; tap again to take it back (up to
+    full time). If the pick comes in, the 💩 lands back on whoever threw it (needs the `tomatoes`
     rules block).
   - *Season awards video*: 🏆 under the Leaderboard — champion, spoonist, sniper, banker, most
     deluded and where the Monkey would finish.
