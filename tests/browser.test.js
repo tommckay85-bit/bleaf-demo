@@ -618,6 +618,9 @@ const FIREBASE_STUB = `
   await page.evaluate(async () => { const c = await drawWantedPoster(3); window._poster = c.toDataURL('image/png'); });
   fs.writeFileSync(OUT + '/shot-34-wanted.png', Buffer.from((await page.evaluate(() => window._poster)).split(',')[1], 'base64'));
   assert(!!(await page.$('#tab-predict .calrow button')), 'deadlines-in-my-calendar button before the week starts');
+  await page.click('.signout-right button[title^="Deadlines"]'); await page.waitForTimeout(150);
+  assert(await page.isVisible('#cal-overlay') && (await page.getAttribute('#cal-sub', 'href')).startsWith('webcal://'), 'header 📅 opens add / subscribe');
+  await page.click('#cal-overlay .btn:has-text("Close")');
   await page.evaluate(() => {
     FEED.fixtures.filter(f => f.gw === 3).forEach(f => { f.kickoff = f._ko; f.hs = f._hs; f.as = f._as; f.finished = f._fin; });
     GAMEWEEKS.gw3.overrides = window._ov; renderAll();
