@@ -44,7 +44,7 @@ run(`PLAYERS = {
   sam:  { name:'Sam',  admin:false, active:true },
   ret:  { name:'Retired', admin:false, active:false },
 }`);
-run(`CONFIG = { result:6, exact:10 }`);
+run(`CONFIG = { result:6, exact:10, monkey:false }`); // the Monkey has its own suite
 run(`GAMEWEEKS = {}`);
 
 // --- basic fixture helpers ---
@@ -140,13 +140,10 @@ run(`FEED.fixtures.push({id:900, gw:9, kickoff:'2027-01-01T15:00:00Z', h:1, a:2,
 assert.strictEqual(run('gwLocked(9)'), false, 'future gw unlocked');
 console.log('LOCK TESTS PASSED');
 
-// --- admin unlock override ---
+// --- no admin unlock any more: games lock one by one at kick-off ---
 run(`GAMEWEEKS = { gw1: { unlocked:true } }`);
-assert.strictEqual(run('gwLocked(1)'), false, 'unlocked gw ignores past deadline');
-assert.strictEqual(run('gwUnlockedByAdmin(1)'), true, 'unlock flag detected');
-run(`GAMEWEEKS = { gw1: { unlocked:false } }`);
-assert.strictEqual(run('gwLocked(1)'), true, 're-locked gw locks again');
-assert.strictEqual(run('gwUnlockedByAdmin(9)'), false, 'future gw not flagged as admin-unlocked');
+assert.strictEqual(run('gwLocked(1)'), true, 'an old unlocked flag is ignored');
+run(`GAMEWEEKS = {}`);
 console.log('UNLOCK TESTS PASSED');
 
 // --- money ---
@@ -342,6 +339,10 @@ const nag = run('nagText(3, stragglers(3))');
 assert.ok(nag.includes('GW 3') && nag.includes('Still to predict: Dave, Gaz, Sam.'), 'nag names the stragglers: ' + nag);
 assert.ok(!/\((nothing|\d+\/\d+)\)/.test(nag) && /locks in [45]h/.test(nag), 'no (nothing)/(1/5) counts in the nag: ' + nag);
 assert.ok(run('nagBannerHtml(3)').includes('Copy nag'), 'banner renders with copy button');
+assert.ok(run('nagBannerHtml(3)').includes('Wanted poster'), 'banner offers the WANTED poster');
+const ics = run('deadlinesIcs()');
+assert.ok(ics.startsWith('BEGIN:VCALENDAR') && ics.includes('UID:lefuck-gw3@lefuck') && ics.includes('TRIGGER:-PT2H') && ics.includes('\r\n'), 'calendar file has the upcoming deadline with reminders');
+assert.ok(!ics.includes('UID:lefuck-gw1@lefuck'), 'past deadlines left out of the calendar');
 assert.ok(!/\d\/5/.test(run('nagBannerHtml(3)')), 'banner shows names only, no pick counts');
 // Last Man survivors without a pick for this gameweek are on the nag too
 run(`LMS = { enabled:true, buyIn:5, history:[], round:{ id:'rNag', no:1, startGw:3, entrants:['tom','sam'], paid:{} } };
@@ -462,7 +463,8 @@ assert.deepStrictEqual([h.weeks, h.aAbove, h.bAbove, h.aPts, h.bPts], [2,1,1,42,
 const nb = runJ(`nemesisOf('tom')`);
 assert.strictEqual(nb.nemesis.pid, 'dave', 'nemesis: dave finished above tom every week');
 assert.strictEqual(nb.bunny.pid, 'gaz', 'bunny: tom finished above gaz every week');
-assert.ok(run('h2hHtml()').includes('Your nemesis: Dave'), 'h2h panel names the nemesis');
+assert.ok(run(`playerCardHtml('tom')`).includes('Your nemesis: Dave'), 'your card names the nemesis');
+assert.ok(run(`playerCardHtml('gaz')`).includes('You v Gaz'), "a mate's card has the head-to-head");
 // share card data
 const cd = runJ('resultCardData(2)');
 assert.strictEqual(cd.winners[0].name, 'Dave');
@@ -578,6 +580,46 @@ assert.ok(!run(`avatarImg('tom','ava-sm')`).includes('iou'), 'kitty off: no stam
 run(`AVATARS = {}; LMS = { enabled:false, buyIn:5, round:null, history:[] }; GAMEWEEKS = {}`);
 console.log('KITTY TESTS PASSED');
 
+// --- costumes, nicknames and the Monkey as a ghost player ---
+run(`PLAYERS = { tom:{ name:'Tom', active:true }, sam:{ name:'Sam', active:true }, gaz:{ name:'Gaz', active:true } }; MYPID = 'tom'; ME = PLAYERS.tom;
+GAMEWEEKS = {
+  gw1: { finalized:true, table:[{pid:'gaz',name:'Gaz',pts:30,rank:1},{pid:'tom',name:'Tom',pts:20,rank:2},{pid:'sam',name:'Sam',pts:0,rank:3}], winners:[{pid:'gaz'}] },
+  gw2: { finalized:true, table:[{pid:'tom',name:'Tom',pts:30,rank:1},{pid:'sam',name:'Sam',pts:20,rank:2},{pid:'gaz',name:'Gaz',pts:6,rank:3}], winners:[{pid:'tom'}] } };
+AVATARS = { tom:'data:image/png;base64,AAAA', gaz:'data:image/png;base64,AAAA', sam:'data:image/png;base64,AAAA' }; KITTY_BAL = null;`);
+assert.ok(run(`avatarImg('tom','ava-sm')`).includes('class="hat"'), 'last week\'s winner wears the crown');
+assert.ok(run(`avatarImg('gaz','ava-sm')`).includes('class="cnose"'), 'last week\'s wooden spoon wears the clown nose');
+assert.ok(!/hat|cnose/.test(run(`avatarImg('sam','ava-sm')`)), 'everyone else is unadorned (GW1 costumes are gone)');
+assert.strictEqual(run(`canNickname('gaz')`), true, 'the winner can rename the spoon');
+assert.strictEqual(run(`canNickname('sam')`), false, '...nobody else');
+run(`NICKS = { gw2: { gw:2, by:'tom', names:{ gaz:'Gazza Two-Points' } }, gw1: { gw:1, by:'gaz', names:{ sam:'Samwise the Useless' } } }; applyNicknames();`);
+assert.strictEqual(run(`PLAYERS.gaz.name`), 'Gazza Two-Points', 'the nickname shows wherever the name does');
+assert.strictEqual(run(`realName('gaz')`), 'Gaz', 'real name kept');
+assert.strictEqual(run(`PLAYERS.sam.name`), 'Sam', 'an old week\'s nickname has expired');
+run(`MYPID = 'sam'; ME = PLAYERS.sam`);
+assert.strictEqual(run(`canNickname('gaz')`), false, 'not the winner: no renaming');
+run(`MYPID = 'tom'; ME = PLAYERS.tom; NICKS = {}; applyNicknames();`);
+assert.strictEqual(run(`PLAYERS.gaz.name`), 'Gaz', 'nickname removed: real name back');
+// the Monkey plays every week
+run(`CONFIG = { result:6, exact:10, monkey:true }`);
+const mks = runJ('monkeyScore(2)');
+assert.ok(mks && Number.isInteger(mks.pts), 'the Monkey scores a week (' + JSON.stringify(mks) + ')');
+const below = runJ(`beatenByMonkey(2).map(r => r.pid)`);
+assert.deepStrictEqual(below, runJ(`GAMEWEEKS.gw2.table.filter(r => r.pts < monkeyScore(2).pts).map(r => r.pid)`), 'beaten-by-a-monkey = finished below its score');
+if (below.length) assert.ok(runJ('seasonBadges()')[below[0]].some(b => b.key === 'monkeyed'), 'and they get the badge');
+assert.ok(run('monkeySlide(2).html').includes('The Monkey'), 'recap has a Monkey slide');
+run(`CONFIG = { result:6, exact:10, monkey:false }; AVATARS = {}; GAMEWEEKS = {}; NICKS = {}`);
+assert.strictEqual(run('monkeySlide(2)'), null, 'Monkey off: no Monkey slide');
+console.log('COSTUME / NICKNAME / MONKEY-GHOST TESTS PASSED');
+
+// --- tomatoes ---
+run(`MYPID = 'tom'; TOMS = { gw3_tom:{ gw:3, pid:'tom', hits:{ sam_301:true, sam_302:true } }, gw3_gaz:{ gw:3, pid:'gaz', hits:{ sam_301:true } }, gw2_gaz:{ gw:2, pid:'gaz', hits:{ sam_201:true } } }`);
+assert.strictEqual(run(`tomCount(3, 'sam', 301)`), 2, 'two throwers hit the same pick');
+assert.strictEqual(run(`tomTotal(3, 'sam')`), 3, 'three tomatoes on sam this week (other weeks not counted)');
+assert.strictEqual(run(`tomThrown(3, 'sam', 302)`), true, 'remembers what you have thrown');
+assert.strictEqual(run(`tomThrown(3, 'sam', 303)`), false);
+run(`TOMS = {}`);
+console.log('TOMATO TESTS PASSED');
+
 // --- race chart: when does each player get knocked out (explosion timing) ---
 // GW3: 301 LIV v ARS, 302 NEW v CHE, 303 MCI v MUN, 304 EVE v TOT, 305 WHU v AVL
 run(`GAMEWEEKS = {}; MYPID = 'tom';
@@ -602,30 +644,31 @@ assert.strictEqual(el.tom, undefined, 'the winner never explodes');
 assert.ok(run(`FEED.fixtures.filter(f => f.gw === 3).every(f => f.hs === null && f.finished === false)`), 'feed restored after the replay maths');
 console.log('RACE-ELIMINATION TESTS PASSED');
 
-// --- last man standing: admin late pass ---
+// --- last man standing: pick any team until its own kick-off ---
 run(`GAMEWEEKS = {}; MYPID = 'sam';
 PLAYERS = { tom:{ name:'Tom', active:true }, sam:{ name:'Sam', active:true }, dave:{ name:'Dave', active:true } };
 FEED.fixtures.filter(f => f.gw === 3).forEach((f, i) => { f._ko = f.kickoff; f.kickoff = new Date(Date.now() + (i === 0 ? -3600e3 : (i + 1) * 3600e3)).toISOString(); });
 LMS = { enabled:true, buyIn:5, history:[], round:{ id:'rL', no:1, startGw:3, entrants:['tom','sam','dave'], paid:{} } };
-LMS_PICKS = { rL_gw3_tom: { round:'rL', gw:3, pid:'tom', team:5 } };`);
-assert.strictEqual(run('lmsLateGw()'), 3, 'GW3 locked with games still to kick off: late pass available');
+LMS_PICKS = { rL_gw3_tom: { round:'rL', gw:3, pid:'tom', team: FEED.fixtures.filter(f => f.gw === 3)[2].h } };`);
+assert.strictEqual(run('lmsLateGw()'), 3, 'GW3 under way with games still to kick off');
+assert.strictEqual(run(`lmsLateOpen(3, 'sam')`), true, 'every entrant can still pick');
 let lst = runJ('lmsState()');
-assert.ok(lst.brink.sam && lst.brink.sam.outcome === 'nopick', 'without a pass, no pick = going out');
-run(`LMS.round.late = { gw:3, pids:['sam'] }`);
-assert.strictEqual(run(`lmsLateOpen(3, 'sam')`), true, 'sam has a late pass');
-assert.strictEqual(run(`lmsLateOpen(3, 'dave')`), false, 'dave does not');
-lst = runJ('lmsState()');
-assert.strictEqual(lst.brink.sam, undefined, 'with a pass, sam is waited for, not knocked out');
-assert.ok(lst.brink.dave, 'dave (no pass, no pick) still going out');
+assert.strictEqual(lst.brink.sam, undefined, 'no pick yet but games left: sam is waited for, not knocked out');
+assert.strictEqual(lst.brink.dave, undefined, 'same for dave — no admin pass needed');
 const panel = run('lmsPickPanel(3, true)');
-assert.ok(panel.includes('late pass') && panel.includes('kicked off'), 'late panel offers only games not yet kicked off');
-assert.ok(run('lmsNudgeHtml()').includes('let you in late'), 'predictions tab nudges the late-pass player');
-// once every game has started the pass lapses and a missing pick counts as out
+assert.ok(panel.includes('under way') && panel.includes('kicked off'), 'panel offers only games not yet kicked off');
+assert.ok(run('lmsNudgeHtml()').includes('no pick for GW 3'), 'predictions tab nudges a survivor with no pick');
+// field: tom's pick (a team in the third game) is hidden from sam until it kicks off
+const lf = run('lmsFieldHtml(lmsState())'), tomTeam = run(`teamShort(FEED.fixtures.filter(f => f.gw === 3)[2].h)`);
+assert.ok(!lf.includes('>' + tomTeam + '<') && lf.includes('hidden till their game kicks off'), 'picks stay hidden until their game kicks off');
+// once every game has started a missing pick counts as out
 run(`FEED.fixtures.filter(f => f.gw === 3).forEach(f => { f.kickoff = new Date(Date.now() - 3600e3).toISOString(); })`);
-assert.strictEqual(run(`lmsLateOpen(3, 'sam')`), false, 'pass lapses when all games have kicked off');
+assert.strictEqual(run(`lmsLateOpen(3, 'sam')`), false, 'closed when all games have kicked off');
 assert.strictEqual(run('lmsLateGw()'), null);
+lst = runJ('lmsState()');
+assert.ok(lst.brink.sam && lst.brink.sam.outcome === 'nopick', 'no pick by the last kick-off = going out');
 run(`FEED.fixtures.filter(f => f.gw === 3).forEach(f => { f.kickoff = f._ko; delete f._ko; }); LMS = { enabled:false, buyIn:5, round:null, history:[] }; LMS_PICKS = {}`);
-console.log('LMS LATE-PASS TESTS PASSED');
+console.log('LMS PER-GAME LOCK TESTS PASSED');
 
 // --- LMS nudge waits until the current week is over ---
 // round from GW2 (all finished) -> GW3 is the pick week: nudge. Round from GW3 with
@@ -654,19 +697,29 @@ assert.strictEqual(run(`isOut(2, 'dave') && !isOut(3, 'dave')`), true, 'a one-we
 assert.deepStrictEqual(runJ('scoreWeek(3).map(r => r.pid).sort()'), ['dave','tom'], 'sticky-out player left out of the week');
 console.log('STICKY-OUT TESTS PASSED');
 
-// --- late entry after the deadline ---
-run(`GAMEWEEKS = {}; MYPID = 'sam';
-PLAYERS = { tom:{ name:'Tom', active:true }, sam:{ name:'Sam', active:true }, dave:{ name:'Dave', active:true } };
-FEED.fixtures.filter(f => f.gw === 3).forEach((f, i) => { f._koL = f.kickoff; f.kickoff = new Date(Date.now() + (i === 0 ? -3600e3 : (i + 1) * 3600e3)).toISOString(); });
+// --- the Monkey: no pick by kick-off and it picks for you ---
+// GW3: first game kicked off an hour ago with a 1-0 result entered, the rest still to come
+run(`GAMEWEEKS = { gw3: { overrides: { 301:{h:1,a:0} } } }; MYPID = 'sam'; CONFIG.monkey = true;
+PLAYERS = { tom:{ name:'Tom', active:true }, sam:{ name:'Sam', active:true } };
+FEED.fixtures.filter(f => f.gw === 3).forEach((f, i) => { f._koM = f.kickoff; f.kickoff = new Date(Date.now() + (i === 0 ? -3600e3 : (i + 1) * 3600e3)).toISOString(); });
 PREDS[3] = { tom:{ pid:'tom', picks:{ 301:{h:1,a:0} } } };`);
-assert.strictEqual(run(`lateEntryOpen(3, 'sam')`), true, 'no picks in after the deadline, games left: late entry open');
-assert.strictEqual(run(`lateEntryOpen(3, 'tom')`), false, 'already predicted: no late entry');
-run(`GAMEWEEKS.gw3 = { out:['sam'] }`);
-assert.strictEqual(run(`lateEntryOpen(3, 'sam')`), false, 'out this week: no late entry');
-run(`GAMEWEEKS = {}; FEED.fixtures.filter(f => f.gw === 3).forEach(f => { f.kickoff = new Date(Date.now() - 3600e3).toISOString(); })`);
-assert.strictEqual(run(`lateEntryOpen(3, 'sam')`), false, 'every game started: too late');
-run(`FEED.fixtures.filter(f => f.gw === 3).forEach(f => { f.kickoff = f._koL; delete f._koL; }); PREDS[3] = {}`);
-console.log('LATE-ENTRY TESTS PASSED');
+const mk = runJ(`monkeyPick('sam', 301)`);
+assert.deepStrictEqual(runJ(`monkeyPick('sam', 301)`), mk, 'the Monkey is consistent: same player + game = same pick');
+assert.ok(mk.monkey && Number.isInteger(mk.h) && Number.isInteger(mk.a), 'monkey pick is a scoreline, flagged');
+const f301 = run(`JSON.stringify(gwFixtures(3)[0])`), f302 = run(`JSON.stringify(gwFixtures(3)[1])`);
+assert.deepStrictEqual(runJ(`effPick(3, 'sam', gwFixtures(3)[0])`), mk, 'kicked off without a pick: the Monkey picks');
+assert.strictEqual(run(`effPick(3, 'sam', gwFixtures(3)[1])`), null, 'not kicked off yet: no Monkey, still open');
+assert.deepStrictEqual(runJ(`effPick(3, 'tom', gwFixtures(3)[0])`), { h:1, a:0 }, "your own pick always wins");
+const sw = runJ('scoreWeek(3)'), samRow = sw.find(r => r.pid === 'sam');
+assert.strictEqual(samRow.monkey, 1, 'scoreWeek counts the monkey picks');
+const mkPts = mk.h === 1 && mk.a === 0 ? 10 : Math.sign(mk.h - mk.a) === 1 ? 6 : 0;
+assert.strictEqual(samRow.pts, mkPts, 'monkey picks score like any other');
+run(`CONFIG.monkey = false`);
+assert.strictEqual(run(`effPick(3, 'sam', gwFixtures(3)[0])`), null, 'Monkey switched off: a missing pick is just missing');
+run(`CONFIG.monkey = true; GAMEWEEKS.gw3.out = ['sam']`);
+assert.ok(!runJ('scoreWeek(3)').some(r => r.pid === 'sam'), 'out for the week: no Monkey either');
+run(`FEED.fixtures.filter(f => f.gw === 3).forEach(f => { f.kickoff = f._koM; delete f._koM; }); PREDS[3] = {}; GAMEWEEKS = {}; CONFIG.monkey = false`);
+console.log('MONKEY TESTS PASSED');
 
 console.log('\nALL LOGIC SUITES PASSED');
 

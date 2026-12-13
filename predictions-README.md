@@ -6,12 +6,13 @@ league with your mates. No app to install — it runs in the browser from GitHub
 ## What it does
 
 - **Weekly predictions** — every player predicts the score of each Premier League fixture
-  in the gameweek. The whole gameweek locks at the kickoff of its first match: no late
-  entries and no edits after that (miss the deadline and you score 0 that week). Before
-  the deadline everyone can see *who* has predicted, but not the scores; all picks are
-  revealed once the first match kicks off. **Late entry:** anyone with no picks in by the
-  deadline can still enter while games remain — games already kicked off count as 0–0 for
-  them, and everyone else's picks stay hidden from them until they've saved.
+  in the gameweek. **Each game locks at its own kick-off**: you can predict or change any
+  game that hasn't started, and everyone's pick for a game is revealed the moment it kicks
+  off (before that you only see *who* has predicted it).
+- **🐒 The Monkey** — no pick by kick-off? The Monkey picks for you: a random-but-fixed
+  scoreline, marked 🐒 everywhere, that scores like any other pick. Nobody needs chasing.
+  The Monkey also plays every week as a ghost in the table; finish below it and you earn
+  the *Beaten by a Monkey* badge. (Admin → Settings switches it off.)
 - **Scoring** — correct result = **6 pts**, exact scoreline = **10 pts** (both configurable
   in the Admin tab; changes never affect weeks already finalised).
 - **Automatic fixtures & results** — a GitHub Action pulls fixtures and full-time scores
@@ -19,14 +20,14 @@ league with your mates. No app to install — it runs in the browser from GitHub
   also enter/override any result by hand.
 - **Winner & runner-up each week** — the admin hits "Finalise" after the weekend and the
   week's winner and runner-up are declared (ties handled: tied players share the win).
-- **History** — season and per-month leaderboards ranked by weekly wins, then total points,
-  plus exact scores and correct results; and a week-by-week roll of honour.
+- **History** — season and per-month leaderboards ranked by weekly wins, then total points.
+  Tap anyone for their **player card**: form, trophy cabinet, badges, nemesis/bunny and a
+  you-v-them boxing match. Tap your own name at the top for yours (and Sign out).
 - **Monthly in/out** — players pay monthly (you collect the money yourself); toggle anyone
   **Out** and they're excluded from that gameweek *and every one after it* (sticky) until you
   toggle them back **In** — the weeks they missed stay recorded as out.
 - **The pot** — a money ledger (no real payments): stake per player per week (default £5,
-  configurable, per-week override available). The pot for the week shows on everyone's
-  Predictions tab. On finalise the winner takes the whole pot (joint first splits it
+  configurable). The pot for the week shows on the Gameweek tab. On finalise the winner takes the whole pot (joint first splits it
   evenly; the runner-up gets glory only). The Leaderboard tab tracks each player's
   staked/won/net since the last pay-out; the admin hits "Settle up & reset" whenever they
   true up — weekly, monthly, or any period — and past pay-outs are kept as history.
@@ -37,28 +38,41 @@ league with your mates. No app to install — it runs in the browser from GitHub
 - **Admins** — you're the admin; you can nominate (and demote) other admins any time.
 - **Last Man Standing side pot** (optional, off by default) — switch it on in Admin and a
   *Last Man* tab appears. Each week every survivor picks one team to win; each team once
-  per round; a draw, a defeat or no pick by the gameweek deadline and you're out. If everyone
+  per round; a draw, a defeat or no pick by the week's last kick-off and you're out. If everyone
   left goes out in the same week, nobody wins and the whole pot **rolls over** into the next
   round, which anyone can buy back into — the pot keeps growing until there's a genuine last
   man standing. Admin ticks who's in and who's paid, sets the buy-in (pot = rollover + buy-in ×
-  players in), sees what each player has put into a rolling pot, can give late passes to
-  anyone who missed a deadline, and banks / rolls over / resets rounds. Past rounds are kept.
+  players in), sees what each player has put into a rolling pot, and banks / rolls over /
+  resets rounds. Like predictions, a Last Man pick can be made or switched until that team
+  kicks off; no pick by the week's last kick-off and you're out. Past rounds are kept.
   Needs the `lmsPicks` rules block below.
 - **Banter features** — all computed in the app, nothing to set up:
-  - *Shame the stragglers*: from 24h before the deadline the Predictions tab names everyone
-    who hasn't finished their picks, with a 📋 Copy nag / 💬 Send to WhatsApp button.
+  - *Shame the stragglers*: from 24h before the first kick-off the Gameweek tab names everyone
+    who hasn't finished their picks (or their Last Man pick, or can't cover the stake), with
+    🤠 **Wanted poster** (a sepia poster of their heads to share), 📋 Copy nag and 💬 WhatsApp.
+  - *Deadlines in your calendar*: 📅 adds every gameweek's first kick-off to your phone with
+    reminders a day and two hours before — or subscribe to `data/deadlines.ics` (published by
+    the fixtures bot) and it keeps itself up to date.
+  - *Monday Recap*: the first time you open the app after a week is finalised, a tap-through
+    story — crown drop for the winner, flush for the spoon, the Monkey's week, the Last Man
+    trapdoor, your week, the table and share buttons. ▶ Recap replays it.
+  - *Costumes*: last week's winner wears a crown and the wooden spoon a clown nose on every
+    head of theirs until the next week is finalised — and the winner can **rename the spoon**
+    for the week (needs the `nicknames` rules block).
+  - *Tomatoes*: tap a mate's pick once its game has kicked off to throw a 🍅 at it — counts on
+    the pick, a splat on their head (needs the `tomatoes` rules block).
+  - *Season awards video*: 🏆 under the Leaderboard — champion, spoonist, sniper, banker, most
+    deluded and where the Monkey would finish.
   - *Goal flashes*: when a goal lands mid-game, a toast says what it did — whose exact
     score just died, who's now on for one, who's taken the lead. Tap it for the match facts.
-  - *Result card*: on a finalised week (and on the winner/roast pop-ups) 📤 Share makes a
+  - *Result card*: on a finalised week 📤 Share makes a
     1080×1350 image — winner's head, table, pot, superlatives and the roast — for the group.
     Phones open the share sheet; elsewhere you get the image to press-and-hold or download.
-  - *Superlatives*: a weekly line-up on the finalised This Week view (Sniper, Lone genius,
+  - *Superlatives*: a weekly line-up on a finalised week (Sniper, Lone genius,
     Deluded, Duck, Photo finish, Daylight…).
   - *Badges*: season titles that move with the record holder (🎯 Sniper, 💰 The Banker,
     🥄 Wooden Spoonist, 🤡 Deluded) and permanent achievements (🎩 Hat-trick, 👑 Back-to-back,
-    🦆 Duck), shown beside names on the Leaderboard with a legend.
-  - *Nemesis & head-to-head*: the Leaderboard names who finishes above you most often (and
-    your "bunny"), with a you-vs-them card against any rival.
+    🦆 Duck, 🐒 Beaten by a Monkey), shown beside names on the Leaderboard and on player cards.
 
 Everything is free: GitHub Pages hosting, GitHub Actions, the FPL API, and Firebase's
 free tier (which for ~15 players you won't get anywhere near the limits of).
@@ -169,6 +183,31 @@ service cloud.firestore {
       );
     }
 
+    // Tomatoes — anyone logged in can read; you can only throw your own.
+    match /tomatoes/{docId} {
+      allow read: if signedIn();
+      allow create, update: if isAdmin() || (
+        signedIn()
+        && request.resource.data.pid is string
+        && docId == ('gw' + string(request.resource.data.gw) + '_' + request.resource.data.pid)
+        && get(/databases/$(database)/documents/players/$(request.resource.data.pid)).data.uid == request.auth.uid
+      );
+      allow delete: if isAdmin();
+    }
+
+    // Nicknames — the week's winner renames the wooden spoon until the next week is finalised.
+    match /nicknames/{docId} {
+      allow read: if signedIn();
+      allow create, update: if isAdmin() || (
+        signedIn()
+        && request.resource.data.by is string
+        && docId == ('gw' + string(request.resource.data.gw))
+        && get(/databases/$(database)/documents/players/$(request.resource.data.by)).data.uid == request.auth.uid
+        && get(/databases/$(database)/documents/gameweeks/$(docId)).data.winnerPids.hasAny([request.resource.data.by])
+      );
+      allow delete: if isAdmin();
+    }
+
     // Predictions — anyone logged in can read; you can only write your own.
     match /predictions/{docId} {
       allow read: if signedIn();
@@ -208,7 +247,8 @@ Hit **📋 Copy** next to a player for a ready-made WhatsApp invite (link + code
    Players). Toggle anyone not playing to **Out** — they stay out until you bring them back.
 2. **Players predict** — any time up to each match's kickoff.
 3. **After the weekend** — results arrive automatically from the feed (within a few hours
-   of full time). Check the table in **This Week**, then Admin → **Finalise GW** to declare
+   of full time). Check the table on the **Gameweek** tab — once every result is in, admins
+   get a **Finalise GW** button right there (or use Admin → Gameweek control) to declare
    the winner & runner-up. Only finalised weeks count in the Leaderboard.
 4. **Money** — with the kitty on (below) there's nothing to do each week. Without it, sort
    the money out over WhatsApp as usual.
@@ -239,10 +279,9 @@ always beats the feed, and you can finalise a week even with a game outstanding 
 - Player **names** are visible to anyone who has the page URL (they're needed for the
   login list). Predictions, tables and codes need a valid login. Don't post the URL
   publicly and it's a non-issue for a friends league.
-- The deadline lock (first kickoff of the gameweek) is enforced in the app (the page
-  disables and ignores late edits). A determined cheat with dev-tools knowledge could try
-  a late write; everyone's picks are visible from the deadline, so late changes are easy
-  to spot. For a mates' league this is plenty; true server-side lock enforcement would
+- The per-game lock (each game's kick-off) is enforced in the app (the page disables and
+  ignores late edits). A determined cheat with dev-tools knowledge could try a late write;
+  everyone's pick for a game is visible from its kick-off, so late changes are easy to spot. For a mates' league this is plenty; true server-side lock enforcement would
   need a paid backend.
 - The FPL feed marks scores final within a couple of hours of the final whistle. The
   "sample fixtures" banner disappears once the workflow has run for real.

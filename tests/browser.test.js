@@ -104,7 +104,7 @@ const FIREBASE_STUB = `
     };
     ME = PLAYERS.tom;
     CODES = { tom:'AAAA2222', dave:'BBBB3333', sam:'CCCC4444', gaz:'DDDD5555' };
-    CONFIG = { result:6, exact:10, stake:5 };
+    CONFIG = { result:6, exact:10, stake:5, monkey:false }; // the Monkey gets its own test further down
     GAMEWEEKS = {
       gw1: { finalized:true, monthKey:'2026-08', pointsUsed:{result:6,exact:10},
         table:[ {pid:'dave',name:'Dave',pts:34,exact:2,correct:4,predicted:5,rank:1},
@@ -129,18 +129,24 @@ const FIREBASE_STUB = `
   });
   await page.waitForTimeout(300);
   assert(await page.isVisible('#view-app'), 'main app visible');
-  // winner celebration first: Tom won GW2
-  assert(await page.isVisible('#win-overlay'), 'winner celebration shows for the champ');
-  assert((await page.textContent('#win-msg')).includes('Tom'), 'winner message names the champ');
-  assert(!!(await page.$('.fx-canvas')), 'confetti canvas running');
+  // the Monday Recap: one tap-through story for the latest finalised week (GW2)
+  assert(await page.isVisible('#recap'), 'recap opens for the latest finalised week');
+  assert(!(await page.isVisible('#win-overlay')) && !(await page.isVisible('#roast-overlay')), 'no separate winner/loser pop-ups any more');
+  assert((await page.textContent('#recap')).includes('You'), 'slide 1: the champ (you, Tom)');
+  assert((await page.innerHTML('#rc-win')).length >= 1, 'slide 1: the winner face (crown drop when they have a head)');
+  assert(!!(await page.$('.fx-canvas')), 'confetti for the champ');
+  assert((await page.$$('#recap .rc-bars i')).length >= 3, 'story progress bars');
   await page.screenshot({ path: OUT + '/shot-12-champion.png' });
-  await page.click('#win-overlay .btn');
-  await page.waitForTimeout(900);
-  // roast modal queued next: Gaz is bottom of the latest finalised week (GW2)
-  assert(await page.isVisible('#roast-overlay'), 'loser roast queued after celebration');
-  assert((await page.textContent('#roast-name')).includes('Gaz'), 'roast names the loser');
-  await page.click('#roast-overlay .btn'); await page.waitForTimeout(100);
-  assert(!(await page.isVisible('#roast-overlay')), 'roast dismisses');
+  await page.mouse.click(1000, 600); await page.waitForTimeout(200);
+  assert((await page.textContent('#recap')).includes('Wooden spoon') && (await page.textContent('#recap')).includes('Gaz'), 'tap: slide 2 flushes the wooden spoon');
+  await page.mouse.click(100, 600); await page.waitForTimeout(200);
+  assert((await page.textContent('#recap')).includes('champion'), 'tap the left side to go back');
+  for (let k = 0; k < 8 && await page.isVisible('#recap'); k++){ await page.mouse.click(1000, 600); await page.waitForTimeout(120); if ((await page.textContent('#recap')).includes('The table')) break; }
+  assert((await page.textContent('#recap')).includes('The table') && !!(await page.$('#recap button:has-text("Share video")')), 'last slide: the table + share buttons');
+  await page.click('#recap .rc-x'); await page.waitForTimeout(100);
+  assert(!(await page.isVisible('#recap')), 'recap closes');
+  await page.evaluate(() => { recapChecked = false; maybeShowRecap(); });
+  assert(!(await page.isVisible('#recap')), 'recap only plays once per week on this device');
 
   // ---- predictions tab ----
   const predictTxt = await page.textContent('#tab-predict');
@@ -172,7 +178,8 @@ const FIREBASE_STUB = `
   const potTxt = await page.textContent('#tab-predict .potchip');
   assert(/£\d/.test(potTxt) && potTxt.includes('pot'), 'pot chip shows in the panel header (' + potTxt.trim() + ')');
   assert(await page.isVisible('#tab-predict .hint[data-hint=scores]'), 'one-time "tap any score" hint during play');
-  assert(await page.isVisible('.signout-right .hint-bubble'), 'one-time refresh hint bubble');
+  assert(!(await page.$('.signout-right .hint-bubble')), 'no refresh hint bubble over the tabs any more');
+  assert(!(await page.textContent('.signout-right')).includes('Sign out'), 'sign out moved off the header (it lives on your card)');
   assert((await page.textContent('.signout-right')).includes('↻'), 'refresh button in the header');
   assert(await page.$('#ptr') !== null, 'pull-to-refresh pill exists');
   assert(await page.evaluate(() => typeof hardRefresh === 'function'), 'hardRefresh wired');
@@ -281,14 +288,12 @@ const FIREBASE_STUB = `
   await page.waitForTimeout(150);
   const myrowJustify = await page.$eval('#tab-predict .predgrid .myrow', el => getComputedStyle(el).justifyContent);
   assert(myrowJustify === 'center', 'badges and score boxes centred in the fixture column');
-  await page.click('[data-tab=week]'); await page.waitForTimeout(200);
-  const wkLive = await page.textContent('#tab-week');
+  await page.click('[data-tab=predict]'); await page.waitForTimeout(200);
+  const wkLive = await page.textContent('#tab-predict');
   assert(wkLive.includes('LIVE'), 'week tab shows LIVE banner while a game is in play');
   assert(wkLive.includes('● '), 'live fixture marked in fixtures list');
-  const pgDisplay = await page.$eval('#tab-week .pickgrid', el => getComputedStyle(el).display);
-  assert(pgDisplay === 'grid', 'picks chips laid out on an even grid');
-  const pgWidths = await page.$$eval('#tab-week .pickgrid .ptsbadge', els => [...new Set(els.map(e => Math.round(e.getBoundingClientRect().width)))]);
-  assert(pgWidths.length === 1, 'pick chips uniform width (' + pgWidths.join(',') + ')');
+  assert(!(await page.$('#tab-predict .pickgrid')), 'no duplicate Fixtures & picks panel — the grid is the one place picks live');
+  assert(!!(await page.$('[data-tab=week]')) === false, 'one Gameweek tab, no This Week tab');
   await page.screenshot({ path: OUT + '/shot-13-live.png' });
   await page.click('[data-tab=predict]'); await page.waitForTimeout(150);
   // fast-lane proxy merges raw FPL data straight into the live view
@@ -336,10 +341,11 @@ const FIREBASE_STUB = `
   await page.waitForTimeout(200);
 
   // ---- entering picks: auto-advance + saved-state button ----
-  await page.evaluate(() => { GAMEWEEKS.gw3.unlocked = true; renderAll(); });
+  // (move GW3's kick-offs into the future: every game open again)
+  await page.evaluate(() => { window._ko3 = {}; FEED.fixtures.filter(f => f.gw === 3).forEach((f, i) => { window._ko3[f.id] = f.kickoff; f.kickoff = new Date(Date.now() + (i + 1) * 3600e3).toISOString(); }); renderAll(); });
   await page.waitForTimeout(200);
   const liveInputs = await page.$$('#tab-predict .predgrid input[type=number]:not([disabled])');
-  assert(liveInputs.length === 10, 'inputs re-enabled when admin-unlocked');
+  assert(liveInputs.length === 10, 'inputs editable for games that have not kicked off');
   assert(await page.$eval('#save-btn', el => el.classList.contains('btn-saved')), 'save button renders green when picks already saved');
   assert((await page.textContent('#save-btn')).includes('Saved — all in'), 'green button says all picks are in');
   await liveInputs[0].click();
@@ -373,13 +379,13 @@ const FIREBASE_STUB = `
   page.once('dialog', d => { confirmMsg = d.message(); d.dismiss(); });
   await page.evaluate(() => { document.querySelectorAll('#tab-predict .predgrid input[type=number]').forEach(i => i.value = ''); return savePicks(3); });
   assert(confirmMsg.includes('FEWER predictions'), 'saving fewer picks than stored asks for confirmation first');
-  await page.evaluate(() => { GAMEWEEKS.gw3.unlocked = false; renderAll(); });
+  await page.evaluate(() => { FEED.fixtures.filter(f => f.gw === 3).forEach(f => { f.kickoff = window._ko3[f.id]; }); renderAll(); });
   await page.waitForTimeout(200);
 
   // ---- this week tab ----
-  await page.click('[data-tab=week]'); await page.waitForTimeout(200);
-  assert((await page.textContent('#tab-week')).includes('Gameweek 3 table'), 'week tab renders');
-  const weekText = await page.textContent('#tab-week');
+  await page.click('[data-tab=predict]'); await page.waitForTimeout(200);
+  assert((await page.textContent('#tab-predict')).includes('Gameweek 3 table'), 'week tab renders');
+  const weekText = await page.textContent('#tab-predict');
   assert(!weekText.includes('Gaz'), 'out player excluded from week table');
   assert(!weekText.includes('Predicted'), 'Predicted column removed from week table');
   assert(weekText.includes('💀'), 'mathematically-out players skulled in week table');
@@ -396,7 +402,7 @@ const FIREBASE_STUB = `
   assert(await page.isVisible('#race-svg'), 'weekend race chart renders');
   const raceLines = (await page.$$('#race-svg polyline')).length;
   assert(raceLines === 3, 'one race line per player (' + raceLines + ')');
-  const raceTxt = await page.textContent('#tab-week');
+  const raceTxt = await page.textContent('#tab-predict');
   assert(raceTxt.includes('How the weekend unfolded') && raceTxt.includes('Replay'), 'race panel with replay button');
   await page.hover('#race-svg');
   await page.waitForTimeout(120);
@@ -443,13 +449,13 @@ const FIREBASE_STUB = `
   // week tab on a finalised week (podium)
   await page.evaluate(() => { viewGw = 2; PREDS[2] = {}; renderAll(); });
   await page.waitForTimeout(200);
-  assert((await page.textContent('#tab-week')).includes('Winner'), 'podium shows on finalised week');
+  assert((await page.textContent('#tab-predict')).includes('Winner'), 'podium shows on finalised week');
   await page.screenshot({ path: OUT + '/shot-5-week-final.png' });
 
   // ---- leaderboard ----
   await page.click('[data-tab=board]'); await page.waitForTimeout(200);
   const board = await page.textContent('#tab-board');
-  assert(board.includes('Roll of honour'), 'roll of honour renders');
+  assert(!board.includes('Roll of honour') && !board.includes('Head to head'), 'leaderboard is just the table (roll of honour and h2h live in player cards)');
   const seasonStrip = await page.textContent('#tab-board .pulsestrip');
   assert(/weekly wins/i.test(seasonStrip), 'season pulse strip renders');
   assert(/clear of|behind/i.test(seasonStrip), 'season strip shows gap to rival');
@@ -472,7 +478,8 @@ const FIREBASE_STUB = `
   assert(adminTxt.includes('League settings'), 'admin league settings');
   assert(!!(await page.$('#cfg-stake')), 'stake config input');
   assert(!!(await page.$('#cfg-proxy')), 'live proxy URL setting');
-  assert(!!(await page.$('#gw-stake')), 'per-week stake control');
+  assert(!(await page.$('#gw-stake')) && !(await page.$('[onclick^="toggleUnlock"]')), 'no per-week stake or unlock tools');
+  assert(adminTxt.includes('Banter messages') && adminTxt.includes('Add a player'), 'banter folded into Settings, Add a player into Players');
   assert(adminTxt.includes('Wipe GW'), 'wipe-week tool present');
   assert(adminTxt.includes('Banter messages'), 'banter message editor present');
   assert(!!(await page.$('#msg-winner')), 'winner message textarea');
@@ -526,7 +533,7 @@ const FIREBASE_STUB = `
   assert(!(await page.isVisible('#face-overlay')), 'upload closes on save');
   assert((await page.$$('#tab-admin .pcard .ava-btn')).length === 1, 'player card shows the saved head');
   // the head lands on the roast card (Gaz bottom of GW2)
-  await page.evaluate(() => { try { localStorage.clear(); localStorage.setItem('lefuck_admin_open', JSON.stringify(ADMIN_ORDER)); } catch(e){} roastChecked = false; winnerChecked = true; maybeShowRoast(); });
+  await page.evaluate(() => { try { localStorage.clear(); localStorage.setItem('lefuck_admin_open', JSON.stringify(ADMIN_ORDER)); } catch(e){} recapChecked = true; roastChecked = false; winnerChecked = true; maybeShowRoast(); });
   await page.waitForTimeout(300);
   assert(await page.isVisible('#roast-overlay'), 'roast card shows');
   assert((await page.$$('#roast-face img.bigface.ring-red')).length === 1, 'roast card shows the loser\'s head with a red glow');
@@ -606,6 +613,11 @@ const FIREBASE_STUB = `
   const waHref = await page.$eval('#tab-predict .banner.nag a', a => a.href);
   assert(waHref.startsWith('https://wa.me/?text=') && decodeURIComponent(waHref).includes('Still to predict'), 'WhatsApp link carries the nag');
   await page.screenshot({ path: OUT + '/shot-13-nag.png' });
+  const posterOk = await page.evaluate(async () => { const c = await drawWantedPoster(3); return c ? [c.width, c.height, c.toDataURL('image/png').length] : null; });
+  assert(posterOk && posterOk[0] === 1080 && posterOk[2] > 50000, 'WANTED poster draws (' + posterOk + ')');
+  await page.evaluate(async () => { const c = await drawWantedPoster(3); window._poster = c.toDataURL('image/png'); });
+  fs.writeFileSync(OUT + '/shot-34-wanted.png', Buffer.from((await page.evaluate(() => window._poster)).split(',')[1], 'base64'));
+  assert(!!(await page.$('#tab-predict .calrow button')), 'deadlines-in-my-calendar button before the week starts');
   await page.evaluate(() => {
     FEED.fixtures.filter(f => f.gw === 3).forEach(f => { f.kickoff = f._ko; f.hs = f._hs; f.as = f._as; f.finished = f._fin; });
     GAMEWEEKS.gw3.overrides = window._ov; renderAll();
@@ -637,10 +649,10 @@ const FIREBASE_STUB = `
     PREDS[2] = { tom:{ picks:{ 201:{h:0,a:2}, 203:{h:4,a:2} } }, sam:{ picks:{ 201:{h:1,a:1} } }, dave:{ picks:{ 201:{h:2,a:0} } } };
     viewGw = 2; navigator.canShare = undefined;
   });
-  await page.click('[data-tab=week]'); await page.waitForTimeout(250);
-  const wkFinal = await page.textContent('#tab-week');
+  await page.click('[data-tab=predict]'); await page.waitForTimeout(250);
+  const wkFinal = await page.textContent('#tab-predict');
   assert(wkFinal.includes('Superlatives') && wkFinal.includes('Lone genius'), 'superlatives panel on the finalised week');
-  await page.click('#tab-week .sharerow .btn:not(.btn-gold)');
+  await page.click('#tab-predict .sharerow button:has-text("Share picture")');
   await page.waitForTimeout(800);
   assert(await page.isVisible('#card-overlay'), 'share falls back to an image preview where the share sheet is unavailable');
   const cardDims = await page.$eval('#card-img', i => [i.naturalWidth, i.naturalHeight]);
@@ -650,7 +662,7 @@ const FIREBASE_STUB = `
   await page.screenshot({ path: OUT + '/shot-16-card-preview.png' });
   await page.click('#card-overlay .btn:not(.btn-gold)');
   // animated video version of the card, recorded in the browser
-  await page.click('#tab-week .sharerow .btn-gold');
+  await page.click('#tab-predict .sharerow .btn-gold');
   await page.waitForTimeout(600);
   assert(await page.isVisible('#vid-overlay canvas.vidcanvas'), 'video card: recording shows live on screen');
   await page.screenshot({ path: OUT + '/shot-29-card-video-recording.png' });
@@ -678,13 +690,29 @@ const FIREBASE_STUB = `
   await page.click('[data-tab=board]'); await page.waitForTimeout(200);
   const boardTxt = await page.textContent('#tab-board');
   assert((await page.$$('#tab-board .bdgs .bdg')).length >= 3, 'badge chips beside names');
-  assert(boardTxt.includes('Badges') && boardTxt.includes('Wooden Spoonist') && boardTxt.includes('Sniper'), 'badge legend panel');
-  assert(boardTxt.includes('Head to head') && boardTxt.includes('Your nemesis: Dave') && boardTxt.includes('Your bunny: Gaz'), 'nemesis and bunny named');
-  assert((await page.$$('#tab-board .h2hcard img.ava-h2h')).length >= 1, 'h2h card shows heads');
-  await page.selectOption('#tab-board .panelhead select', 'sam');
-  await page.waitForTimeout(150);
-  assert((await page.textContent('#tab-board .h2hcard')).includes('Sam'), 'picking a rival swaps the h2h card');
-  await page.screenshot({ path: OUT + '/shot-17-board-badges.png', fullPage: true });
+  // your own card: tap your name in the header
+  await page.click('#who-name'); await page.waitForTimeout(150);
+  const myCard = await page.textContent('#pc-card');
+  assert(myCard.includes('Your nemesis: Dave') && myCard.includes('Your bunny: Gaz'), 'your card names your nemesis and bunny');
+  assert(myCard.includes('Sign out'), 'sign out lives on your own card');
+  await page.click('#pc-card button:has-text("Close")'); await page.waitForTimeout(100);
+  // someone else's card: tap their row
+  await page.click('#tab-board tr.tap:has-text("Gaz") td.rank'); await page.waitForTimeout(150);
+  const gazCard = await page.textContent('#pc-card');
+  assert(gazCard.includes('Wooden Spoonist') && gazCard.includes('Trophy cabinet'), "a player's card shows badges and trophies");
+  assert((await page.$$('#pc-card .h2hcard img.ava-h2h')).length >= 1 && gazCard.includes('You v Gaz'), 'card has the head-to-head fight');
+  await page.screenshot({ path: OUT + '/shot-17-player-card.png' });
+  assert(!!(await page.$('#tab-board button:has-text("Season awards video")')), 'season awards video button under the table');
+  const cer = await page.evaluate(async () => {
+    const A = await ceremonyAssets(); if (!A) return null;
+    const c = document.createElement('canvas'); c.width = 1080; c.height = 1350; const x = c.getContext('2d');
+    const secs = ceremonySecs(A.D), shots = [];
+    for (const tt of [1, 3.5, 6.3, secs - 1]){ paintCeremony(x, A, tt); shots.push(c.toDataURL('image/png')); }
+    return { awards: A.D.aw.map(a => a.t), secs, shots };
+  });
+  assert(cer && cer.awards.includes('Player of the season') && cer.awards.includes('Wooden Spoonist'), 'ceremony has the awards (' + (cer && cer.awards) + ')');
+  cer.shots.forEach((d, k) => fs.writeFileSync(OUT + '/shot-35-awards-' + k + '.png', Buffer.from(d.split(',')[1], 'base64')));
+  await page.click('#pc-card button:has-text("Close")'); await page.waitForTimeout(100);
 
   // ---- score popup: tap anywhere on the score boxes ----
   await page.click('[data-tab=predict]'); await page.waitForTimeout(150);
@@ -743,7 +771,7 @@ const FIREBASE_STUB = `
   assert((await page.textContent('#tab-lms .lmswin')).includes('Tom'), 'winner card when one is left');
   await page.screenshot({ path: OUT + '/shot-25-lms-won.png', fullPage: true });
 
-  // ---- last man standing: admin late pass ----
+  // ---- last man standing: week under way, pick any team until its own kick-off ----
   await page.evaluate(() => {
     FEED.fixtures.filter(f => f.gw === 3).forEach((f,i) => { f._ko2 = f.kickoff; f.kickoff = new Date(Date.now() + (i === 0 ? -3600e3 : (i + 1) * 3600e3)).toISOString(); f._h2 = f.hs; f._a2 = f.as; f.hs = null; f.as = null; f._f2 = f.finished; f.finished = false; });
     window._ov2 = GAMEWEEKS.gw3.overrides; GAMEWEEKS.gw3.overrides = {};
@@ -752,16 +780,15 @@ const FIREBASE_STUB = `
     setTab('admin');
   });
   await page.waitForTimeout(200);
-  assert((await page.textContent('#tab-admin')).includes('Late GW3'), 'admin gets a late-pass column once the deadline has passed');
-  assert((await page.$$('#tab-admin input[onchange^="lmsSetLate"]')).length >= 3, 'one late-pass tick per player');
-  await page.evaluate(() => { LMS.round.late = { gw:3, pids:['tom'] }; setTab('lms'); });
+  assert(!(await page.textContent('#tab-admin')).includes('Late GW3'), 'no late-pass admin column any more');
+  await page.evaluate(() => { setTab('lms'); });
   await page.waitForTimeout(200);
-  assert(await page.isVisible('#tab-lms .lmslate'), 'late-pass player gets a pick panel after the deadline');
+  assert(await page.isVisible('#tab-lms .lmslate'), 'a survivor with no pick gets a pick panel once the week is under way');
   const goneBtns = await page.$$eval('#tab-lms .lmslate .lmsteam:disabled', bs => bs.map(b => b.textContent).filter(t => t.includes('kicked off')).length);
   assert(goneBtns === 2, 'teams whose game has kicked off are greyed out (' + goneBtns + ')');
   await page.click('#tab-lms .lmslate .lmsteam:not(:disabled)');
   await page.waitForTimeout(200);
-  assert((await page.$$('#tab-lms .lmslate .lmsteam.on')).length === 1, 'late pick saves');
+  assert((await page.$$('#tab-lms .lmslate .lmsteam.on')).length === 1, 'mid-week pick saves');
   await page.evaluate(() => {
     FEED.fixtures.filter(f => f.gw === 3).forEach(f => { f.kickoff = f._ko2; f.hs = f._h2; f.as = f._a2; f.finished = f._f2; });
     GAMEWEEKS.gw3.overrides = window._ov2; LMS = { enabled:false, buyIn:5, round:null, history:[] }; LMS_PICKS = {}; setTab('predict');
@@ -809,10 +836,11 @@ const FIREBASE_STUB = `
   assert((await page.$$('#toasts .tface')).length === 3, 'goal toast shows the heads it affects');
   assert(!!(await page.$('#toasts .tface.sad')) && !!(await page.$('#toasts .tface.joy')) && !!(await page.$('#toasts .tface.lead')), 'joy / face-plant / crowned reactions');
   await page.evaluate(() => { document.getElementById('toasts').remove(); renderAll(); });
-  await page.click('[data-tab=board]'); await page.waitForTimeout(200);
-  const fight = await page.$eval('#tab-board .h2hcard', el => el.className);
+  await page.evaluate(() => openPlayer('dave')); await page.waitForTimeout(200);
+  const fight = await page.$eval('#pc-card .h2hcard', el => el.className);
   assert(/fight-(a|b|draw)/.test(fight), 'head-to-head card is a boxing match (' + fight + ')');
-  assert((await page.$$('#tab-board .h2hcard .glove')).length === 2, 'both fighters have gloves');
+  assert((await page.$$('#pc-card .h2hcard .glove')).length === 2, 'both fighters have gloves');
+  await page.evaluate(() => closePlayer());
   await page.evaluate(() => {
     LMS = { enabled:true, buyIn:5, history:[], round:{ id:'rT', no:1, startGw:1, entrants:['tom','dave','sam'], paid:{} } };
     LMS_PICKS = { rT_gw1_tom:{ round:'rT', gw:1, pid:'tom', team:1 }, rT_gw1_dave:{ round:'rT', gw:1, pid:'dave', team:5 }, rT_gw1_sam:{ round:'rT', gw:1, pid:'sam', team:4 },
@@ -863,7 +891,7 @@ const FIREBASE_STUB = `
   assert(ks === 2, 'the +£20 button books a top-up');
   await page.evaluate(() => { AVATARS = window._avK; KITTY = { enabled:false, startGw:null, topup:20, payLink:'', bank:{}, entries:[] }; KITTY_CLAIMS = {}; setTab('predict'); });
 
-  // ---- late entry: missed the deadline, started games = 0-0, others' picks hidden until saved ----
+  // ---- per-game locking: first game under way, the rest still open; the Monkey covers the gap ----
   await page.evaluate(() => {
     FEED.fixtures.filter(f => f.gw === 3).forEach((f,i) => { f._koE = f.kickoff; f.kickoff = new Date(Date.now() + (i === 0 ? -1800e3 : (i + 1) * 3600e3)).toISOString();
       f._hE = f.hs; f._aE = f.as; f._fE = f.finished; f.hs = i === 0 ? 1 : null; f.as = i === 0 ? 0 : null; f.finished = false; });
@@ -873,20 +901,29 @@ const FIREBASE_STUB = `
     window._dbColE = DB.collection.bind(DB);
     DB.collection = name => { const c = window._dbColE(name); if (name !== 'predictions') return c;
       return { ...c, doc: id => ({ set: async d => { window._savedE = d; } }) }; };
-    viewGw = 3; setTab('predict');
+    CONFIG.monkey = true; viewGw = 3; setTab('predict');
   });
   await page.waitForTimeout(200);
-  assert((await page.textContent('#tab-predict')).includes('You missed the deadline'), 'late entrant gets the late-entry banner');
-  const autoBoxes = await page.$$eval('#tab-predict input.pk-auto', els => els.map(e => e.value + (e.disabled ? 'd' : '')));
-  assert(autoBoxes.length === 2 && autoBoxes.every(v => v === '0d'), 'game already under way locked in at 0-0 (' + autoBoxes + ')');
-  assert((await page.$$('#tab-predict .predgrid input[type=number]:not([disabled])')).length === 8, 'the other four games are open to predict');
-  assert((await page.$$('#tab-predict .predgrid td .ptsbadge')).length === 0, "others' picks hidden until the late entry is saved");
+  assert((await page.textContent('#tab-predict')).includes('Monkey'), 'banner: blanks go to the Monkey at kick-off');
+  assert((await page.$$('#tab-predict .predgrid input[type=number]:not([disabled])')).length === 8, 'the four games not yet kicked off are open to predict');
+  assert((await page.$$('#tab-predict .predgrid td.colyou .pmonk')).length === 1, 'no pick for the started game: the Monkey picked it (🐒 on your lozenge)');
+  const revealedE = await page.$$eval('#tab-predict .predgrid tr', rows => rows.slice(1).map(r => r.querySelectorAll('td:not(.colme):not(.colyou) .ptsbadge').length));
+  assert(revealedE[0] >= 2 && revealedE.slice(1).every(n => n === 0), "others' picks show for the started game only (" + revealedE + ')');
+  assert((await page.$$('#tab-predict .predgrid td:not(.colyou) .pmonk')).length >= 1, "mates without a pick get the Monkey's pick too");
   const opens = await page.$$('#tab-predict .predgrid input[type=number]:not([disabled])');
   for (const o of opens){ await o.fill('1'); }
   await page.click('#save-btn'); await page.waitForTimeout(250);
   const savedE = await page.evaluate(() => window._savedE);
-  assert(savedE && savedE.picks[301].h === 0 && savedE.picks[301].a === 0 && Object.keys(savedE.picks).length === 5, 'late save stores 0-0 for the started game plus the new picks');
-  assert((await page.$$('#tab-predict .predgrid td .ptsbadge')).length > 0, "once saved, everyone's picks are revealed");
+  assert(savedE && !savedE.picks[301] && Object.keys(savedE.picks).length === 4, 'save stores the four open games, nothing for the locked one (' + JSON.stringify(savedE && Object.keys(savedE.picks)) + ')');
+  await page.screenshot({ path: OUT + '/shot-32-per-game-lock.png', fullPage: true });
+  // tomatoes: tap a mate's revealed pick
+  await page.click('#tab-predict .predgrid tr:nth-child(2) td.tomcell'); await page.waitForTimeout(900);
+  assert((await page.$$('#tab-predict .predgrid .ptom')).length === 1, 'tomato count lands on the pick');
+  assert((await page.$$('#tab-predict .predgrid th .hsplat')).length === 1, 'and a splat on their head');
+  await page.click('#tab-predict .predgrid tr:nth-child(2) td.tomcell'); await page.waitForTimeout(300);
+  assert(await page.evaluate(() => Object.keys(TOMS[`gw3_${MYPID}`].hits).length) === 1, 'one tomato per pick per thrower');
+  await page.screenshot({ path: OUT + '/shot-33-tomato.png' });
+  await page.evaluate(() => { TOMS = {}; document.querySelectorAll('#toasts').forEach(t => t.remove()); });
   await page.evaluate(() => {
     DB.collection = window._dbColE;
     FEED.fixtures.filter(f => f.gw === 3).forEach(f => { f.kickoff = f._koE; f.hs = f._hE; f.as = f._aE; f.finished = f._fE; });
@@ -936,7 +973,7 @@ const FIREBASE_STUB = `
   const colmeX = await page.$eval('#tab-predict .predgrid td.colme', el => el.getBoundingClientRect().x);
   assert(colmeX >= -5 && colmeX < 60, 'pinned column stays visible when scrolled (' + Math.round(colmeX) + 'px)');
   await page.screenshot({ path: OUT + '/shot-8-mobile.png' });
-  await page.click('[data-tab=week]'); await page.waitForTimeout(200);
+  await page.click('[data-tab=predict]'); await page.waitForTimeout(200);
   await page.screenshot({ path: OUT + '/shot-9-mobile-week.png' });
   await page.click('[data-tab=predict]'); await page.waitForTimeout(200);
   const hscroll = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 2);
