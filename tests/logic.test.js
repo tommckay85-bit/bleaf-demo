@@ -594,7 +594,7 @@ GAMEWEEKS = {
   gw2: { finalized:true, table:[{pid:'tom',name:'Tom',pts:30,rank:1},{pid:'sam',name:'Sam',pts:20,rank:2},{pid:'gaz',name:'Gaz',pts:6,rank:3}], winners:[{pid:'tom'}] } };
 AVATARS = { tom:'data:image/png;base64,AAAA', gaz:'data:image/png;base64,AAAA', sam:'data:image/png;base64,AAAA' }; KITTY_BAL = null;`);
 assert.ok(run(`avatarImg('tom','ava-sm')`).includes('class="hat"'), 'last week\'s winner wears the crown');
-assert.ok(run(`avatarImg('gaz','ava-sm')`).includes('class="mstamp"'), "last week's wooden spoon gets the MORON stamp");
+assert.ok(run(`avatarImg('gaz','ava-sm')`).includes('class="mstamp"'), "last week's wooden spoon gets the MUG stamp");
 assert.ok(!/hat|mstamp/.test(run(`avatarImg('sam','ava-sm')`)), 'everyone else is unadorned (GW1 costumes are gone)');
 run(`TOMS = {}`);
 assert.strictEqual(run(`canNickname('gaz')`), true, 'the winner can rename the spoon');
