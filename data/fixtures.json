@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-13T07:56:01Z",
+  "updated": "2026-12-13T21:57:16Z",
   "source": "fantasy.premierleague.com",
   "teams": {
     "1": {
@@ -126,6 +126,7 @@
     "597": "Suzuki",
     "618": "Goretzka",
     "631": "Mbaye",
+    "60": "Hill",
     "67": "Rayan",
     "68": "Tavernier",
     "69": "Scott",
@@ -193,6 +194,7 @@
     "232": "O'Brien",
     "236": "Dewsbury-Hall",
     "242": "George",
+    "245": "Dibling",
     "249": "Barry",
     "649": "Maitland-Niles",
     "256": "Tete",
@@ -304,6 +306,7 @@
     "534": "Hume",
     "535": "Alderete",
     "536": "Reinildo",
+    "539": "O'Nien",
     "541": "Meunier",
     "542": "E.Le Fée",
     "551": "N.Angulo",
@@ -4910,10 +4913,35 @@
       "kickoff": "2026-12-13T14:00:00Z",
       "h": 1,
       "a": 3,
-      "hs": null,
-      "as": null,
-      "min": 0,
-      "finished": false
+      "hs": 4,
+      "as": 1,
+      "min": 90,
+      "finished": true,
+      "stats": [
+        {
+          "k": "goals_scored",
+          "h": [
+            {
+              "value": 2,
+              "element": 15
+            },
+            {
+              "value": 1,
+              "element": 26
+            },
+            {
+              "value": 1,
+              "element": 452
+            }
+          ],
+          "a": [
+            {
+              "value": 1,
+              "element": 60
+            }
+          ]
+        }
+      ]
     },
     {
       "id": 142,
@@ -4921,10 +4949,31 @@
       "kickoff": "2026-12-13T14:00:00Z",
       "h": 5,
       "a": 9,
-      "hs": null,
-      "as": null,
-      "min": 0,
-      "finished": false
+      "hs": 2,
+      "as": 1,
+      "min": 90,
+      "finished": true,
+      "stats": [
+        {
+          "k": "goals_scored",
+          "h": [
+            {
+              "value": 1,
+              "element": 124
+            },
+            {
+              "value": 1,
+              "element": 138
+            }
+          ],
+          "a": [
+            {
+              "value": 1,
+              "element": 245
+            }
+          ]
+        }
+      ]
     },
     {
       "id": 150,
@@ -4932,10 +4981,35 @@
       "kickoff": "2026-12-13T14:00:00Z",
       "h": 20,
       "a": 18,
-      "hs": null,
-      "as": null,
-      "min": 0,
-      "finished": false
+      "hs": 2,
+      "as": 2,
+      "min": 90,
+      "finished": true,
+      "stats": [
+        {
+          "k": "goals_scored",
+          "h": [
+            {
+              "value": 1,
+              "element": 539
+            },
+            {
+              "value": 1,
+              "element": 553
+            }
+          ],
+          "a": [
+            {
+              "value": 1,
+              "element": 167
+            },
+            {
+              "value": 1,
+              "element": 483
+            }
+          ]
+        }
+      ]
     },
     {
       "id": 143,
@@ -4943,10 +5017,30 @@
       "kickoff": "2026-12-13T16:30:00Z",
       "h": 7,
       "a": 2,
-      "hs": null,
-      "as": null,
-      "min": 0,
-      "finished": false
+      "hs": 0,
+      "as": 6,
+      "min": 90,
+      "finished": true,
+      "stats": [
+        {
+          "k": "goals_scored",
+          "h": [],
+          "a": [
+            {
+              "value": 3,
+              "element": 166
+            },
+            {
+              "value": 2,
+              "element": 52
+            },
+            {
+              "value": 1,
+              "element": 53
+            }
+          ]
+        }
+      ]
     },
     {
       "id": 144,
@@ -4954,10 +5048,27 @@
       "kickoff": "2026-12-13T19:00:00Z",
       "h": 8,
       "a": 16,
-      "hs": null,
-      "as": null,
-      "min": 0,
-      "finished": false
+      "hs": 2,
+      "as": 1,
+      "min": 90,
+      "finished": true,
+      "stats": [
+        {
+          "k": "goals_scored",
+          "h": [
+            {
+              "value": 2,
+              "element": 223
+            }
+          ],
+          "a": [
+            {
+              "value": 1,
+              "element": 427
+            }
+          ]
+        }
+      ]
     },
     {
       "id": 146,
