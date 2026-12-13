@@ -6,10 +6,12 @@ league with your mates. No app to install — it runs in the browser from GitHub
 ## What it does
 
 - **Weekly predictions** — every player predicts the score of each Premier League fixture
-  in the gameweek. **Each game locks at its own kick-off**: you can predict or change any
-  game that hasn't started, and everyone's pick for a game is revealed the moment it kicks
-  off (before that you only see *who* has predicted it).
-- **🐒 The Monkey** — no pick by kick-off? The Monkey picks for you: a random-but-fixed
+  in the gameweek. The whole week locks at its **first kick-off** and everyone's picks are
+  revealed together (before that you only see *who* has predicted). Missed it? The admin can
+  tap **🔓 Let someone in late** (Admin → Gameweek control): that player can predict any game
+  that hasn't kicked off, and doesn't see anyone's picks until they've saved. (Admin →
+  Settings can switch to locking **each game at its own kick-off** instead.)
+- **🐒 The Monkey** — no pick by the lock? The Monkey picks for you: a random-but-fixed
   scoreline, marked 🐒 everywhere, that scores like any other pick. Nobody needs chasing.
   The Monkey also plays every week as a ghost in the table; finish below it and you earn
   the *Beaten by a Monkey* badge. (Admin → Settings switches it off.)

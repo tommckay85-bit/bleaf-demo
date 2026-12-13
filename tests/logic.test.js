@@ -715,7 +715,22 @@ assert.deepStrictEqual(runJ(`monkeyPick('sam', 301)`), mk, 'the Monkey is consis
 assert.ok(mk.monkey && Number.isInteger(mk.h) && Number.isInteger(mk.a), 'monkey pick is a scoreline, flagged');
 const f301 = run(`JSON.stringify(gwFixtures(3)[0])`), f302 = run(`JSON.stringify(gwFixtures(3)[1])`);
 assert.deepStrictEqual(runJ(`effPick(3, 'sam', gwFixtures(3)[0])`), mk, 'kicked off without a pick: the Monkey picks');
-assert.strictEqual(run(`effPick(3, 'sam', gwFixtures(3)[1])`), null, 'not kicked off yet: no Monkey, still open');
+// default: the whole week locks at the first kick-off, so the Monkey covers every missing pick
+assert.ok(runJ(`effPick(3, 'sam', gwFixtures(3)[1])`).monkey, 'week mode: locked at the first kick-off, Monkey picks the later games too');
+assert.strictEqual(run(`picksShown(3, gwFixtures(3)[4], 'tom')`), true, "week mode: everyone's picks revealed at the first kick-off");
+// the admin lets sam in late: the games still to come open up again, picks hidden from sam until saved
+run(`GAMEWEEKS.gw3.latePids = ['sam']`);
+assert.strictEqual(run(`pickLocked(3, gwFixtures(3)[1], 'sam')`), false, 'late pass: games not yet kicked off are open');
+assert.strictEqual(run(`pickLocked(3, gwFixtures(3)[0], 'sam')`), true, '...the started one stays locked');
+assert.ok(runJ(`effPick(3, 'sam', gwFixtures(3)[0])`).monkey && run(`effPick(3, 'sam', gwFixtures(3)[1])`) === null, 'Monkey keeps the started game; the rest are sam\'s to pick');
+assert.strictEqual(run(`picksShown(3, gwFixtures(3)[0], 'sam')`), false, "late entrant can't see others' picks before saving");
+assert.strictEqual(run(`pickLocked(3, gwFixtures(3)[1], 'tom')`), true, 'everyone else is still locked');
+run(`PREDS[3].sam = { pid:'sam', picks:{ 302:{h:1,a:1} } }`);
+assert.strictEqual(run(`picksShown(3, gwFixtures(3)[0], 'sam')`), true, 'once saved, the late entrant sees everything');
+run(`delete PREDS[3].sam; delete GAMEWEEKS.gw3.latePids; CONFIG.lockMode = 'game'`);
+// per-game mode (Admin → Settings)
+assert.strictEqual(run(`effPick(3, 'sam', gwFixtures(3)[1])`), null, 'game mode: not kicked off yet: no Monkey, still open');
+assert.strictEqual(run(`picksShown(3, gwFixtures(3)[4], 'tom')`), false, 'game mode: picks show at each kick-off');
 assert.deepStrictEqual(runJ(`effPick(3, 'tom', gwFixtures(3)[0])`), { h:1, a:0 }, "your own pick always wins");
 const sw = runJ('scoreWeek(3)'), samRow = sw.find(r => r.pid === 'sam');
 assert.strictEqual(samRow.monkey, 1, 'scoreWeek counts the monkey picks');
@@ -725,7 +740,7 @@ run(`CONFIG.monkey = false`);
 assert.strictEqual(run(`effPick(3, 'sam', gwFixtures(3)[0])`), null, 'Monkey switched off: a missing pick is just missing');
 run(`CONFIG.monkey = true; GAMEWEEKS.gw3.out = ['sam']`);
 assert.ok(!runJ('scoreWeek(3)').some(r => r.pid === 'sam'), 'out for the week: no Monkey either');
-run(`FEED.fixtures.filter(f => f.gw === 3).forEach(f => { f.kickoff = f._koM; delete f._koM; }); PREDS[3] = {}; GAMEWEEKS = {}; CONFIG.monkey = false`);
+run(`FEED.fixtures.filter(f => f.gw === 3).forEach(f => { f.kickoff = f._koM; delete f._koM; }); PREDS[3] = {}; GAMEWEEKS = {}; CONFIG.monkey = false; delete CONFIG.lockMode`);
 console.log('MONKEY TESTS PASSED');
 
 console.log('\nALL LOGIC SUITES PASSED');

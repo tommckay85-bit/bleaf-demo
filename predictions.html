@@ -1139,7 +1139,8 @@ function startSubscriptions(){
   DB.collection("config").doc("settings").onSnapshot(d => {
     const c = d.exists ? d.data() : {};
     CONFIG = { result: c.result ?? DEFAULT_POINTS.result, exact: c.exact ?? DEFAULT_POINTS.exact,
-               stake: c.stake ?? DEFAULT_STAKE, liveProxy: c.liveProxy || "", monkey: c.monkey !== false };
+               stake: c.stake ?? DEFAULT_STAKE, liveProxy: c.liveProxy || "", monkey: c.monkey !== false,
+               lockMode: c.lockMode === "game" ? "game" : "week" };
     if (ME) renderAll();
   });
   DB.collection("gameweeks").onSnapshot(snap => {
@@ -1386,6 +1387,32 @@ function gwLocked(gw){
   return d ? new Date() >= d : false;
 }
 function kickedOffLive(f){ return !!f.kickoff && new Date(f.kickoff) <= new Date(); }
+// Two ways to lock (Admin → Settings): the whole week at its first kick-off
+// (the default — everyone's picks are revealed together), or each game at its
+// own kick-off. In week mode the admin can let a named player in late: they
+// can predict any game that hasn't kicked off, and they don't see anyone's
+// picks until they've saved.
+const lockByGame = () => CONFIG.lockMode === "game";
+function latePass(gw, pid){
+  const g = GAMEWEEKS["gw" + gw];
+  return !lockByGame() && !!pid && (g?.latePids || []).includes(pid) && !g?.finalized && gwLocked(gw) && gwFixtures(gw).some(f => !kickedOffLive(f));
+}
+function pickLocked(gw, f, pid){
+  if (GAMEWEEKS["gw" + gw]?.finalized || kickedOffLive(f)) return true;
+  if (lockByGame()) return false;
+  return gwLocked(gw) && !latePass(gw, pid);
+}
+// can `viewer` see other people's pick for this game yet?
+function picksShown(gw, f, viewer){
+  if (GAMEWEEKS["gw" + gw]?.finalized) return true;
+  if (lockByGame()) return kickedOffLive(f);
+  if (!gwLocked(gw)) return false;
+  if (latePass(gw, viewer)){
+    const mine = PREDS[gw]?.[viewer]?.picks || {};
+    return gwFixtures(gw).some(x => !kickedOffLive(x) && mine[x.id]); // once they've saved some picks
+  }
+  return true;
+}
 // ---- the Monkey ----
 // No pick by kick-off? The Monkey picks for you: a random-but-fixed scoreline
 // (the same every time for that player and game), marked 🐒 everywhere.
@@ -1397,11 +1424,11 @@ function monkeyPick(pid, fid){
   return { h: sc[0], a: sc[1], monkey: true };
 }
 // A player's pick as it counts: their own, or the Monkey's once the game has
-// kicked off without one (only when that week's picks have loaded).
+// locked without one (only when that week's picks have loaded).
 function effPick(gw, pid, f){
   const own = PREDS[gw]?.[pid]?.picks?.[f.id];
   if (own && own.h !== null && own.h !== undefined) return own;
-  return CONFIG.monkey === true && PREDS[gw] && kickedOffLive(f) ? monkeyPick(pid, f.id) : null;
+  return CONFIG.monkey === true && PREDS[gw] && pickLocked(gw, f, pid) ? monkeyPick(pid, f.id) : null;
 }
 // ...and as it WILL count once the game's played (for "who can still win")
 function finalPick(gw, pid, f){
@@ -4602,7 +4629,7 @@ function renderPredict(){
   const out = isOut(gw, MYPID);
   const fin = !!GAMEWEEKS["gw"+gw]?.finalized;
   const started = gwLocked(gw), deadline = gwDeadline(gw);
-  const openFx = fin ? [] : fx.filter(f => !kickedOffLive(f));
+  const openFx = fin ? [] : fx.filter(f => !pickLocked(gw, f, MYPID));
   const locked = !openFx.length; // nothing left to predict
   const myCount = Object.keys(mine).length;
   // keep half-typed scores across re-renders (e.g. someone else's save
@@ -4614,7 +4641,9 @@ function renderPredict(){
   const effPicks = {}; // what savePicks would store for the current inputs
   let html = gwNavHtml("view", gw);
   if (out) html += `<div class="banner warn">You're <b>out</b> this gameweek — predictions won't count.</div>`;
-  else if (started && openFx.length && openFx.some(f => !mine[f.id])) html += `<div class="banner warn">⏰ Games are under way — you can still predict the ones that haven't kicked off. Anything you leave blank goes to the <b>🐒 Monkey</b> at kick-off.</div>`;
+  else if (latePass(gw, MYPID)) html += `<div class="banner warn">🔓 <b>You've been let in late.</b> Predict the games that haven't kicked off and save — anything already started stays with the 🐒 Monkey. Everyone else's picks stay hidden until you've saved.</div>`;
+  else if (!lockByGame() && started && !fin && CONFIG.monkey === true && fx.some(f => !mine[f.id])) html += `<div class="banner warn">🔒 Locked — you missed ${fx.filter(f => !mine[f.id]).length === fx.length ? "the lot" : fx.filter(f => !mine[f.id]).length + " game" + (fx.filter(f => !mine[f.id]).length > 1 ? "s" : "")}, so the 🐒 Monkey picked ${fx.filter(f => !mine[f.id]).length > 1 ? "them" : "it"} for you.</div>`;
+  else if (lockByGame() && started && openFx.length && openFx.some(f => !mine[f.id])) html += `<div class="banner warn">⏰ Games are under way — you can still predict the ones that haven't kicked off. Anything you leave blank goes to the <b>🐒 Monkey</b> at kick-off.</div>`;
   // the tab follows the week: before kickoff it's for entering picks (entry
   // strip, grid, save, who's in); once locked it's for following the action
   const phase = !started && !fin ? "pre" : (fin || fx.every(f => fixtureResult(gw, f))) ? "done" : "live";
@@ -4716,7 +4745,7 @@ function renderPredict(){
         : `<th class="colme">${faceOrDead(MYPID, "ava-th", dead.has(MYPID))}You${statFor(MYPID)}</th>`}${others.map(([pid,p])=>`<th>${faceOrDead(pid, "ava-th", dead.has(pid))}${splat(pid)}${esc(p.name.split(" ")[0])}${statFor(pid)}</th>`).join("")}</tr>`;
     const ptsCfg = GAMEWEEKS["gw"+gw]?.finalized ? (GAMEWEEKS["gw"+gw].pointsUsed || CONFIG) : CONFIG;
     for (const f of fx){
-      const ko = kickedOffLive(f) || fin; // this game is locked
+      const ko = pickLocked(gw, f, MYPID); // this game is locked for you
       const pk = (ko ? effPick(gw, MYPID, f) : mine[f.id]) || {};
       const dvH = domVals["pk-"+f.id+"-h"], dvA = domVals["pk-"+f.id+"-a"];
       const vH = !ko && dvH !== undefined ? dvH : (pk.h ?? ""), vA = !ko && dvA !== undefined ? dvA : (pk.a ?? "");
@@ -4759,7 +4788,7 @@ function renderPredict(){
         </td>${youCol ? `<td class="colyou ${swap ? "tapcell" : ""}" ${swap ? `onclick="showFacts(${f.id})"` : ""}>${ko ? lozenge(effPick(gw, MYPID, f), eff, tomCount(gw, MYPID, f.id)) : `<span class="pk-open" title="still open — change it on the left until kick-off">✎ open</span>`}</td>` : ""}`;
       for (const [pid] of others){
         const opk = preds[pid]?.picks?.[f.id];
-        if (revealed && ko){
+        if (picksShown(gw, f, MYPID)){
           html += `<td class="tomcell" onclick="throwTomato(${gw}, '${esc(pid)}', ${f.id}, this)" title="tap to throw a tomato at this pick">${lozenge(effPick(gw, pid, f), eff, tomCount(gw, pid, f.id), tomThrown(gw, pid, f.id))}</td>`;
         } else {
           html += `<td>${opk ? '<span class="tick-ok">✓</span>' : '<span class="tick-no">—</span>'}</td>`;
@@ -4768,7 +4797,9 @@ function renderPredict(){
       html += `</tr>`;
     }
     html += `</table></div>`;
-    if (openFx.length && others.length) html += `<p class="faint" style="margin-top:8px">✓ = they've predicted that game — scores show at kick-off. No pick by kick-off and the 🐒 Monkey picks for you.${revealed ? "" : " Scroll sideways to see everyone — your picks stay put."}</p>`;
+    if (openFx.length && others.length) html += `<p class="faint" style="margin-top:8px">${lockByGame()
+      ? "✓ = they've predicted that game — scores show at kick-off. No pick by kick-off and the 🐒 Monkey picks for you."
+      : "✓ = they've predicted that game — everyone's picks show at the first kick-off. Anything not picked by then, the 🐒 Monkey picks."}${revealed ? "" : " Scroll sideways to see everyone — your picks stay put."}</p>`;
     if (revealed && others.length) html += `<p class="faint" style="margin-top:${openFx.length ? 2 : 8}px">🍅 Tap a mate's pick to throw a tomato at it.</p>`;
   }
   if (fx.length && !out && !locked){
@@ -4844,14 +4875,14 @@ function whoPredictedHtml(gw){
 async function savePicks(gw){
   const fx = gwFixtures(gw);
   const stored = (PREDS[gw]||{})[MYPID]?.picks || {};
-  if (GAMEWEEKS["gw"+gw]?.finalized || fx.every(kickedOffLive)){
-    const m = $("save-msg"); if (m){ m.textContent = "Every game's kicked off — predictions are locked."; m.style.color = "var(--red)"; }
+  if (GAMEWEEKS["gw"+gw]?.finalized || fx.every(f => pickLocked(gw, f, MYPID))){
+    const m = $("save-msg"); if (m){ m.textContent = "Predictions are locked."; m.style.color = "var(--red)"; }
     renderAll();
     return;
   }
   const picks = {};
   for (const f of fx){
-    if (kickedOffLive(f)){ if (stored[f.id]) picks[f.id] = stored[f.id]; continue; } // locked: keep what's there
+    if (pickLocked(gw, f, MYPID)){ if (stored[f.id]) picks[f.id] = stored[f.id]; continue; } // locked: keep what's there
     const h = $("pk-"+f.id+"-h")?.value ?? "", a = $("pk-"+f.id+"-a")?.value ?? "";
     if (h === "" || a === "") continue;
     picks[f.id] = { h: Math.max(0,Math.min(15,+h)), a: Math.max(0,Math.min(15,+a)) };
@@ -4869,7 +4900,11 @@ async function savePicks(gw){
     });
     predDirty = false;
     const m = $("save-msg"); if (m){ m.textContent = "Saved " + new Date().toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"}); m.style.color = "var(--green)"; }
-    const open = fx.filter(f => !kickedOffLive(f)), b = $("save-btn"), n = open.filter(f => picks[f.id]).length;
+    const open = fx.filter(f => !pickLocked(gw, f, MYPID)), b = $("save-btn"), n = open.filter(f => picks[f.id]).length;
+    if (latePass(gw, MYPID)){ // late entry in: show everyone's picks straight away
+      PREDS[gw] = { ...(PREDS[gw] || {}), [MYPID]: { ...((PREDS[gw] || {})[MYPID] || {}), gw, pid: MYPID, name: ME.name, picks } };
+      renderAll();
+    }
     if (b && n > 0){
       b.className = "btn btn-saved";
       b.textContent = n >= open.length ? "✓ Saved — all in" : `✓ Saved (${n}/${open.length})`;
@@ -5127,6 +5162,9 @@ function renderAdmin(){
       <div class="field"><label>Stake per player (£)</label><input type="number" id="cfg-stake" value="${CONFIG.stake}" min="0" step="0.5"></div>
       <button class="btn btn-primary" onclick="saveConfig()">Save</button>
     </div>
+    <div class="field" style="margin-top:10px"><label>Picks lock</label><select id="cfg-lock">
+      <option value="week" ${CONFIG.lockMode !== "game" ? "selected" : ""}>Whole week at the first kick-off — everyone's picks revealed then</option>
+      <option value="game" ${CONFIG.lockMode === "game" ? "selected" : ""}>Each game at its own kick-off</option></select></div>
     <label class="lmstoggle" style="margin-top:8px"><input type="checkbox" id="cfg-monkey" ${CONFIG.monkey !== false ? "checked" : ""}> 🐒 The Monkey picks for anyone who hasn't predicted a game by kick-off</label>
     <div class="field" style="margin-top:10px"><label>Live score proxy URL (optional)</label>
       <input type="url" id="cfg-proxy" value="${esc(CONFIG.liveProxy||"")}" placeholder="https://your-worker.workers.dev — see the README">
@@ -5216,6 +5254,15 @@ function renderAdmin(){
   html += `<div class="panel"><h2>Gameweek control</h2>${gwNavHtml("admin", gw)}
     <p class="muted" style="margin-bottom:10px">Results in for <b>${resultsIn}/${fx.length}</b> fixtures.
     ${gwDoc?.finalized ? `This week is <b style="color:var(--gold)">finalised</b> (scored at ${gwDoc.pointsUsed?.result}/${gwDoc.pointsUsed?.exact} pts${gwDoc.pot!==undefined?`, ${fmtMoney(gwDoc.stakeUsed||0)} stake, pot ${fmtMoney(gwDoc.pot)}`:""}).` : "Not yet finalised."}</p>`;
+  if (!lockByGame() && !gwDoc?.finalized && gwLocked(gw) && fx.some(f => !kickedOffLive(f))){
+    const lp = gwDoc?.latePids || [], preds = PREDS[gw] || {};
+    html += `<div class="kbank" style="margin:0 0 12px"><b>🔓 Let someone in late</b>
+      <p class="faint" style="margin:4px 0 8px">The week's locked. Tap anyone who missed it to let them predict the games that haven't kicked off — games already started stay with the 🐒 Monkey. It closes itself at the last kick-off.</p>
+      <div style="display:flex;flex-wrap:wrap;gap:6px">${roster.filter(([pid]) => !isOut(gw, pid)).map(([pid, p]) => {
+        const n = Object.keys(preds[pid]?.picks || {}).length, on = lp.includes(pid);
+        return `<button class="btn btn-sm ${on ? "btn-gold" : ""}" onclick="toggleLatePass(${gw}, '${pid}')">${on ? "🔓 " : ""}${esc((p.realName || p.name).split(" ")[0])} <span class="faint">${n}/${fx.length}</span></button>`;
+      }).join("")}</div></div>`;
+  }
   if (!gwDoc?.finalized) html += `<p class="muted" style="margin-bottom:12px">Pot: <b>${fmtMoney(liveRows.length * gwStake(gw))}</b> (${liveRows.length} in × ${fmtMoney(gwStake(gw))}) — winner takes the lot</p>`;
   if (!gwDoc?.finalized){
     html += `<button class="btn btn-gold" onclick="finalizeGw(${gw})">Finalise GW ${gw} — declare winner &amp; runner-up</button>
@@ -5331,7 +5378,8 @@ async function saveConfig(){
   const result = Math.max(0,+$("cfg-result").value||0), exact = Math.max(0,+$("cfg-exact").value||0);
   const stake = Math.max(0, round2(+$("cfg-stake").value||0));
   const liveProxy = ($("cfg-proxy")?.value || "").trim(), monkey = $("cfg-monkey") ? $("cfg-monkey").checked : CONFIG.monkey !== false;
-  await DB.collection("config").doc("settings").set({ result, exact, stake, liveProxy, monkey }, { merge:true });
+  const lockMode = $("cfg-lock")?.value === "game" ? "game" : "week";
+  await DB.collection("config").doc("settings").set({ result, exact, stake, liveProxy, monkey, lockMode }, { merge:true });
   adminMsg(`Settings saved — result ${result} pts, exact ${exact} pts, stake ${fmtMoney(stake)} per player${liveProxy?", live proxy on":""}.`);
 }
 async function setPlayer(pid, patch){
@@ -5470,6 +5518,12 @@ async function finalizeGw(gw){
     stakeUsed: money.stake, pot: money.pot, payouts: money.payouts,
     table: rows, winners, runnersUp, winnerPids: winners.map(w => w.pid)
   }, { merge:true });
+}
+async function toggleLatePass(gw, pid){
+  const cur = GAMEWEEKS["gw" + gw]?.latePids || [];
+  const latePids = cur.includes(pid) ? cur.filter(x => x !== pid) : [...cur, pid];
+  await DB.collection("gameweeks").doc("gw" + gw).set({ latePids }, { merge: true });
+  adminMsg(cur.includes(pid) ? `${realName(pid)}'s late pass removed.` : `🔓 ${realName(pid)} can now predict GW ${gw}'s remaining games.`);
 }
 async function unfinalizeGw(gw){
   if (!confirm(`Re-open Gameweek ${gw}? It will drop out of the leaderboard until finalised again.`)) return;
