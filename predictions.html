@@ -858,7 +858,7 @@ tr.ghostrow td{opacity:.6;font-style:normal;border-top:1px dashed var(--line)}
   <div class="topbar">
     <div class="brandrow"><span class="logo-slot"></span><h1>LEFUCK<small>Premier League · Weekly scores</small></h1></div>
     <div class="whoami who-left"><b id="who-name" onclick="openPlayer(MYPID)" title="Your card"></b><span id="who-role"></span><button id="kitty-pill" class="kpill hidden" onclick="openKitty()"></button></div>
-    <div class="signout-right"><button class="btn btn-sm" onclick="hardRefresh(this)" title="Refresh the app">↻</button></div>
+    <div class="signout-right"><button class="btn btn-sm" onclick="openCalendar()" title="Deadlines in your calendar">📅</button><button class="btn btn-sm" onclick="hardRefresh(this)" title="Refresh the app">↻</button></div>
   </div>
   <div class="tabs" id="tabs">
     <button data-tab="predict" class="on" onclick="setTab('predict')">Gameweek</button>
@@ -1948,6 +1948,19 @@ function downloadDeadlines(){
   a.href = URL.createObjectURL(blob); a.download = "lefuck-deadlines.ics";
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+function openCalendar(){
+  if (!$("cal-overlay")) document.body.insertAdjacentHTML("beforeend",
+    `<div id="cal-overlay" class="roast-overlay hidden" onclick="this.classList.add('hidden')"><div class="roast-card" onclick="event.stopPropagation()" style="max-width:380px">
+      <h2 style="margin-bottom:8px">📅 Deadlines in your calendar</h2>
+      <p class="faint" style="margin-bottom:14px">Every gameweek's first kick-off, with reminders a day and two hours before.</p>
+      <div class="nagbtns" style="justify-content:center;flex-direction:column;align-items:stretch">
+        <button class="btn btn-gold" onclick="downloadDeadlines()">➕ Add all the deadlines</button>
+        <a class="btn" id="cal-sub" href="#">🔄 Subscribe — keeps itself up to date</a></div>
+      <p class="faint" style="margin:10px 0 12px;font-size:12px">Subscribing follows any kick-off changes, but some phones ignore reminders on subscribed calendars — add your own alert if so.</p>
+      <button class="btn" onclick="$('cal-overlay').classList.add('hidden')">Close</button></div></div>`);
+  $("cal-sub").href = "webcal://" + location.host + location.pathname.replace(/[^/]*$/, "") + "data/deadlines.ics";
+  $("cal-overlay").classList.remove("hidden");
 }
 function calendarLinksHtml(){
   const sub = "webcal://" + location.host + location.pathname.replace(/[^/]*$/, "") + "data/deadlines.ics";
