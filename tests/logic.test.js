@@ -578,6 +578,13 @@ run(`KITTY.enabled = false; KITTY_BAL = null`);
 assert.deepStrictEqual(runJ('kittyBalances()'), {}, 'kitty off: no balances');
 assert.ok(!run(`avatarImg('tom','ava-sm')`).includes('iou'), 'kitty off: no stamps');
 run(`AVATARS = {}; LMS = { enabled:false, buyIn:5, round:null, history:[] }; GAMEWEEKS = {}`);
+// Last Man rounds already paid in cash don't come out of the kitty
+run(`KITTY = { enabled:true, startGw:2, topup:20, payLink:'', bank:{}, entries:[], lmsPaid:[1] };
+LMS = { enabled:true, buyIn:5, round:null, history:[{ no:1, startGw:2, endGw:3, buyIn:5, pids:['tom','sam','gaz'], pot:15, rolled:false, settled:false, winners:[{pid:'sam'}] }] };
+GAMEWEEKS = {};`);
+kb = runJ('kittyBalances()');
+assert.deepStrictEqual([kb.tom, kb.sam, kb.gaz], [0, 15, 0], 'prepaid round: no buy-ins taken, winnings still paid in');
+run(`LMS = { enabled:false, buyIn:5, round:null, history:[] }; KITTY = { enabled:false, startGw:null, topup:20, payLink:'', bank:{}, entries:[], lmsPaid:[] }`);
 console.log('KITTY TESTS PASSED');
 
 // --- costumes, nicknames and the Monkey as a ghost player ---
