@@ -425,9 +425,9 @@ const FIREBASE_STUB = `
   assert(midT !== restT, 'replay: heads ride the line tips (' + restT + ' -> ' + midT + ')');
   // explosion when a player is knocked out mid-replay
   const boomInfo = await page.evaluate(() => {
-    const h = RACE_ANIM.heads.find(x => x.pid === 'tom') || RACE_ANIM.heads[0];
+    const h = RACE_ANIM.heads.find(x => AVATARS[x.pid]) || RACE_ANIM.heads[0];
     raceExplode(document.getElementById('race-svg'), h, 200, 100);
-    const fx = document.querySelector('#race-svg .race-fx');
+    const fx = [...document.querySelectorAll('#race-svg .race-fx')].pop();
     return fx ? { pieces: fx.querySelectorAll('.pc').length, sparks: fx.querySelectorAll('.sp').length } : null;
   });
   assert(boomInfo && boomInfo.sparks >= 10, 'knock-out explosion: sparks fly (' + JSON.stringify(boomInfo) + ')');

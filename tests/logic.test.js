@@ -272,6 +272,17 @@ const tlTom = tl.series.find(s=>s.pid==='tom'), tlDave = tl.series.find(s=>s.pid
 assert.deepStrictEqual(tlTom.pts, [0,0,10,20], 'tom: exact appears when the goal goes in, doubles at FT sweep');
 assert.deepStrictEqual(tlDave.pts, [0,0,6,6], 'dave: correct result from the 1-0 moment');
 assert.strictEqual(run('pointsTimeline(3, null)'), null, 'no history -> no timeline');
+// the bot missed the games: one batched full-time update -> rebuilt game by game from kick-offs
+run(`GAMEWEEKS = { gw2: {} }; HISTORY[2] = { gw:2, events:[ { t: 2000000000, changes: gwFixtures(2).map(f => ({ id:f.id, hs:f.hs, as:f.as, finished:true })) } ] }`);
+const rh = runJ('raceHistory(2)');
+assert.strictEqual(rh.events.length, run('gwFixtures(2).length'), 'one step per game, not one lump');
+assert.ok(rh.events.every((e, i) => i === 0 || e.t > rh.events[i - 1].t), 'in kick-off order');
+// games the bot did watch live keep their goal-by-goal steps
+run(`HISTORY[2] = { gw:2, events:[ { t: 100, changes:[{ id:201, hs:0, as:1, finished:false }] }, { t: 200, changes:[{ id:201, hs:0, as:2, finished:true }, { id:202, hs:1, as:3, finished:true }] } ] }`);
+const rh2 = runJ('raceHistory(2)');
+assert.ok(rh2.events.some(e => e.t === 100 && e.changes[0].id === 201 && !e.changes[0].finished), 'live steps for 201 kept');
+assert.ok(!rh2.events.some(e => e.t === 200 && e.changes.some(c => c.id === 202)), "202 (never seen live) is moved to its own full-time step");
+run(`HISTORY[2] = undefined; GAMEWEEKS = {}`);
 console.log('RACE TESTS PASSED');
 
 // --- kickoff presumption: live at 0-0 before FPL flips the fixture ---
