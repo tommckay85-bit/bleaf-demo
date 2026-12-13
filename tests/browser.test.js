@@ -915,7 +915,7 @@ const FIREBASE_STUB = `
     window._dbColE = DB.collection.bind(DB);
     DB.collection = name => { const c = window._dbColE(name); if (name !== 'predictions') return c;
       return { ...c, doc: id => ({ set: async d => { window._savedE = d; } }) }; };
-    CONFIG.monkey = true; viewGw = 3; setTab('predict');
+    CONFIG.monkey = true; CONFIG.lockMode = 'game'; viewGw = 3; setTab('predict');
   });
   await page.waitForTimeout(200);
   assert((await page.textContent('#tab-predict')).includes('Monkey'), 'banner: blanks go to the Monkey at kick-off');
@@ -938,6 +938,25 @@ const FIREBASE_STUB = `
   assert(await page.evaluate(() => Object.keys(TOMS[`gw3_${MYPID}`].hits).length) === 1, 'one tomato per pick per thrower');
   await page.screenshot({ path: OUT + '/shot-33-tomato.png' });
   await page.evaluate(() => { TOMS = {}; document.querySelectorAll('#toasts').forEach(t => t.remove()); });
+  // default week mode: locked at the first kick-off, everyone's picks shown, Monkey fills the gaps; admin can let someone in late
+  await page.evaluate(() => { CONFIG.lockMode = 'week'; PREDS[3] = { dave: PREDS[3].dave }; window._savedE = null; renderAll(); });
+  await page.waitForTimeout(150);
+  assert((await page.$$('#tab-predict .predgrid input[type=number]:not([disabled])')).length === 0, 'week mode: everything locked at the first kick-off');
+  assert((await page.textContent('#tab-predict')).includes('Monkey picked them'), 'missed picks: the Monkey covers them');
+  const shownW = await page.$$eval('#tab-predict .predgrid tr', rows => rows.slice(1).map(r => r.querySelectorAll('td:not(.colme):not(.colyou) .ptsbadge').length));
+  assert(shownW.every(n => n >= 2), "week mode: everyone's picks revealed for every game (" + shownW + ')');
+  await page.evaluate(() => { GAMEWEEKS.gw3.latePids = [MYPID]; renderAll(); });
+  await page.waitForTimeout(150);
+  assert((await page.textContent('#tab-predict')).includes("let in late"), 'late pass banner');
+  assert((await page.$$('#tab-predict .predgrid input[type=number]:not([disabled])')).length === 8, 'late pass opens the games not yet kicked off');
+  assert((await page.$$('#tab-predict .predgrid td.tomcell')).length === 0, "late entrant doesn't see others' picks before saving");
+  for (const o of await page.$$('#tab-predict .predgrid input[type=number]:not([disabled])')) await o.fill('2');
+  await page.click('#save-btn'); await page.waitForTimeout(250);
+  assert((await page.$$('#tab-predict .predgrid td.tomcell')).length > 0, "saved: everyone's picks revealed");
+  await page.evaluate(() => { setTab('admin'); const d = document.querySelector('details[data-key=gameweek]'); if (d) d.open = true; });
+  await page.waitForTimeout(150);
+  assert((await page.textContent('#tab-admin')).includes('Let someone in late'), 'admin: late pass buttons while the week is locked with games to come');
+  await page.evaluate(() => { delete GAMEWEEKS.gw3.latePids; setTab('predict'); });
   await page.evaluate(() => {
     DB.collection = window._dbColE;
     FEED.fixtures.filter(f => f.gw === 3).forEach(f => { f.kickoff = f._koE; f.hs = f._hE; f.as = f._aE; f.finished = f._fE; });
