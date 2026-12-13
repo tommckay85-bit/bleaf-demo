@@ -902,6 +902,14 @@ const FIREBASE_STUB = `
   const qs = await page.evaluate(() => ({ on: kittyOn(), start: KITTY.startGw, lmsPaid: KITTY.lmsPaid, bals: Object.keys(PLAYERS).filter(p => PLAYERS[p].active !== false).map(p => kittyBal(p)) }));
   assert(qs.on && qs.start === 3 && qs.lmsPaid.includes(4), 'quick start switches the kitty on from the chosen week, Last Man round marked paid (' + JSON.stringify(qs) + ')');
   assert(qs.bals.every(b => b === 15), 'everyone starts on £15 (no Last Man buy-in taken)');
+  // a manual correction, then reset to £15 again: it overwrites (corrections cleared)
+  await page.evaluate(() => { const pid = Object.keys(PLAYERS)[0]; KITTY.entries = [...KITTY.entries, { id:'adj1', pid, amt:-5, kind:'adjust', note:'x', at:Date.now() }]; renderAll();
+    const d = document.querySelector('details[data-key=kitty]'); if (d) d.open = true; document.querySelector('details.kopen').open = true; });
+  await page.waitForTimeout(150);
+  page.once('dialog', d => d.accept());
+  await page.click('button:has-text("Reset opening balances")'); await page.waitForTimeout(200);
+  const qs2 = await page.evaluate(() => Object.keys(PLAYERS).filter(p => PLAYERS[p].active !== false).map(p => kittyBal(p)));
+  assert(qs2.every(b => b === 15), 'reset overwrites: everyone back on £15, corrections cleared (' + qs2 + ')');
   await page.evaluate(() => { LMS = { enabled:false, buyIn:5, round:null, history:[] }; });
   await page.evaluate(() => { AVATARS = window._avK; KITTY = { enabled:false, startGw:null, topup:20, payLink:'', bank:{}, entries:[] }; KITTY_CLAIMS = {}; setTab('predict'); });
 
