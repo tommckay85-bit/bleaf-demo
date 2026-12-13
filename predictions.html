@@ -1010,7 +1010,7 @@ let SETTLEMENTS = [];                         // past pay-outs (money resets)
 // The kitty: everyone tops up in advance; stakes and Last Man buy-ins come off,
 // winnings go on. Only top-ups, pay-outs and adjustments are stored — the rest
 // is worked out from the finalised weeks and Last Man rounds.
-let KITTY = { enabled: false, startGw: null, topup: 20, payLink: "", bank: {}, entries: [] };
+let KITTY = { enabled: false, startGw: null, topup: 20, payLink: "", bank: {}, entries: [], lmsPaid: [] }; // lmsPaid: Last Man round numbers already paid in cash
 let KITTY_CLAIMS = {};   // pid -> { pid, amt, at } "I've paid" waiting for the admin
 let KITTY_BAL = null;    // pid -> balance, refreshed on every render
 let NICKS = {};          // gwN -> { gw, by, names: { pid: nickname } }
@@ -1164,7 +1164,7 @@ function startSubscriptions(){
   DB.collection("config").doc("kitty").onSnapshot(d => {
     const x = d.exists ? d.data() : {};
     KITTY = { enabled: !!x.enabled, startGw: x.startGw ?? null, topup: +x.topup || 20, payLink: x.payLink || "",
-              bank: x.bank || {}, entries: Array.isArray(x.entries) ? x.entries : [] };
+              bank: x.bank || {}, entries: Array.isArray(x.entries) ? x.entries : [], lmsPaid: Array.isArray(x.lmsPaid) ? x.lmsPaid : [] };
     if (ME) renderAll();
   });
   DB.collection("nicknames").onSnapshot(snap => {
@@ -2094,7 +2094,7 @@ function kittyEvents(){
       pids: lmsEntrants(), winners: st && !st.wipeout ? (st.winners || []) : [], pot: st?.pot || 0 });
   }
   for (const r of rounds){
-    if (r.startGw >= s) r.pids.forEach(pid => add(pid, { amt: -r.buyIn, label: `🪓 Last Man round ${r.no} buy-in`, kind: "lms", t: tOf(r.startGw) }));
+    if (r.startGw >= s && !(KITTY.lmsPaid || []).includes(r.no)) r.pids.forEach(pid => add(pid, { amt: -r.buyIn, label: `🪓 Last Man round ${r.no} buy-in`, kind: "lms", t: tOf(r.startGw) }));
     if (r.winners.length && r.endGw !== null && r.endGw !== undefined && r.endGw >= s){
       const share = round2(r.pot / r.winners.length);
       r.winners.forEach(pid => add(pid, { amt: share, label: `👑 Won Last Man round ${r.no}`, kind: "lmswin", t: tOf(r.endGw) + 3 }));
@@ -2222,6 +2222,34 @@ function kittySaveSettings(){
   return saveKitty({ enabled: $("k-on").checked, startGw: +v("k-start") || null, topup: Math.max(1, +v("k-topup") || 20),
     payLink: v("k-link"), bank: { name: v("k-bname"), sort: v("k-sort"), acc: v("k-acc") } });
 }
+// One go: switch the kitty on from a gameweek, give everyone the same opening
+// balance (replacing any earlier opening balances) and, optionally, mark the
+// current Last Man round as already paid in cash so its buy-in isn't taken.
+function kittyQuickStartHtml(open){
+  const gws = allGws(), def = KITTY.startGw ?? (gws.find(g => !gwLocked(g)) ?? gws[gws.length - 1] ?? null);
+  const r = LMS.round, paid = r && (KITTY.lmsPaid || []).includes(r.no || 1);
+  const body = `<div class="cfgrow">
+      <div class="field"><label>Counts from GW</label><select id="kq-start">${gws.map(g => `<option value="${g}" ${g === def ? "selected" : ""}>GW ${g}</option>`).join("")}</select></div>
+      <div class="field"><label>Everyone starts with (£)</label><input type="number" id="kq-amt" value="${KITTY.topup || 20}" min="0" step="1"></div>
+    </div>
+    ${r ? `<label class="lmstoggle"><input type="checkbox" id="kq-lms" ${paid || !kittyOn() ? "checked" : ""}> Everyone's already paid for Last Man round ${r.no || 1} (don't take the buy-in)</label>` : ""}
+    <div class="cfgrow" style="margin-top:8px"><button class="btn btn-gold" onclick="kittyQuickStart()">🚀 ${kittyOn() ? "Reset opening balances" : "Start the kitty"}</button></div>`;
+  return open ? `<div class="kbank" style="margin:10px 0"><b>🚀 Quick start</b><p class="faint" style="margin:4px 0 8px">Gives every active player the same opening balance from the gameweek you pick.</p>${body}</div>`
+    : `<details class="kset"><summary>🚀 Opening balances for everyone</summary>${body}</details>`;
+}
+async function kittyQuickStart(){
+  const startGw = +($("kq-start")?.value || 0) || null, amt = round2(+($("kq-amt")?.value || 0));
+  if (!startGw) return;
+  const who = Object.entries(PLAYERS).filter(([, p]) => p.active !== false).map(([pid]) => pid);
+  const lmsNo = LMS.round ? (LMS.round.no || 1) : null, lmsOn = !!$("kq-lms")?.checked;
+  if (!confirm(`Kitty from GW ${startGw}: everyone (${who.length} players) starts on ${fmtMoney(amt)}${lmsNo !== null ? lmsOn ? `, and Last Man round ${lmsNo} counts as already paid` : `, and Last Man round ${lmsNo}'s buy-in comes out of the kitty` : ""}.${(KITTY.entries || []).some(e => e.kind === "start") ? "\n\nThis replaces the opening balances set before." : ""}`)) return;
+  const at = Date.now();
+  const entries = (KITTY.entries || []).filter(e => e.kind !== "start")
+    .concat(who.map((pid, i) => ({ id: "s" + at.toString(36) + i, pid, amt, kind: "start", note: "Opening balance", at })));
+  let lmsPaid = (KITTY.lmsPaid || []).filter(n => n !== lmsNo);
+  if (lmsNo !== null && lmsOn) lmsPaid.push(lmsNo);
+  await saveKitty({ enabled: true, startGw, entries, lmsPaid });
+}
 function kittyAdminHtml(roster){
   const gws = allGws();
   const defStart = KITTY.startGw ?? (gws.find(g => !gwLocked(g)) ?? gws[gws.length - 1] ?? null);
@@ -2244,9 +2272,10 @@ function kittyAdminHtml(roster){
       <button class="btn btn-gold" onclick="kittySaveSettings()">Save</button>
     </div>${kittyOn() ? `</details>` : ""}`;
   if (!kittyOn()){
-    html += `<p class="faint">Tick <b>Kitty on</b>, pick the gameweek it counts from and save. Then set everyone's starting balance — e.g. someone who paid £20 and has played 2 weeks starts on £10.</p></div>`;
+    html += kittyQuickStartHtml(true) + `<p class="faint">Or tick <b>Kitty on</b> above and set balances one by one with <b>Set…</b>.</p></div>`;
     return html;
   }
+  html += kittyQuickStartHtml(!(KITTY.entries || []).some(e => e.kind === "start"));
   const claims = Object.values(KITTY_CLAIMS).filter(c => PLAYERS[c.pid]);
   if (claims.length) html += claims.map(c => `<div class="kclaim">⏳ <b>${esc(PLAYERS[c.pid].name)}</b> says they've paid <b>${fmtMoney(c.amt)}</b>
       <span class="kcb"><button class="btn btn-sm btn-gold" onclick="kittyConfirm('${c.pid}', true)">✓ It's landed</button><button class="btn btn-sm" onclick="kittyConfirm('${c.pid}', false)">✗</button></span></div>`).join("");

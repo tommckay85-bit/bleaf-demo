@@ -889,6 +889,20 @@ const FIREBASE_STUB = `
   await page.click('details[data-key=kitty] .kitty-tbl .btn-gold'); await page.waitForTimeout(150);
   ks = await page.evaluate(() => window._kSaves.length);
   assert(ks === 2, 'the +£20 button books a top-up');
+  // quick start: everyone on £15 from a gameweek, current Last Man round already paid
+  await page.evaluate(() => {
+    KITTY = { enabled:false, startGw:null, topup:20, payLink:'', bank:{}, entries:[], lmsPaid:[] }; window._kSaves = [];
+    LMS = { enabled:true, buyIn:5, history:[], round:{ id:'rQ', no:4, startGw:3, entrants:Object.keys(PLAYERS), paid:{} } };
+    setTab('admin'); const d = document.querySelector('details[data-key=kitty]'); if (d) d.open = true;
+  });
+  await page.waitForTimeout(150);
+  await page.selectOption('#kq-start', '3'); await page.fill('#kq-amt', '15');
+  page.once('dialog', d => d.accept());
+  await page.click('button:has-text("Start the kitty")'); await page.waitForTimeout(200);
+  const qs = await page.evaluate(() => ({ on: kittyOn(), start: KITTY.startGw, lmsPaid: KITTY.lmsPaid, bals: Object.keys(PLAYERS).filter(p => PLAYERS[p].active !== false).map(p => kittyBal(p)) }));
+  assert(qs.on && qs.start === 3 && qs.lmsPaid.includes(4), 'quick start switches the kitty on from the chosen week, Last Man round marked paid (' + JSON.stringify(qs) + ')');
+  assert(qs.bals.every(b => b === 15), 'everyone starts on £15 (no Last Man buy-in taken)');
+  await page.evaluate(() => { LMS = { enabled:false, buyIn:5, round:null, history:[] }; });
   await page.evaluate(() => { AVATARS = window._avK; KITTY = { enabled:false, startGw:null, topup:20, payLink:'', bank:{}, entries:[] }; KITTY_CLAIMS = {}; setTab('predict'); });
 
   // ---- per-game locking: first game under way, the rest still open; the Monkey covers the gap ----
