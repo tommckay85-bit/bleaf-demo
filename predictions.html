@@ -878,7 +878,7 @@ tr.ghostrow td{opacity:.6;font-style:normal;border-top:1px dashed var(--line)}
 <!-- loser-of-the-week roast -->
 <div id="roast-overlay" class="roast-overlay hidden" onclick="this.classList.add('hidden')">
   <div class="roast-card" onclick="event.stopPropagation()">
-    <div id="roast-face" class="roast-spoon">🥄</div>
+    <div id="roast-face" class="roast-spoon">🤪</div>
     <div id="roast-title" class="lbl">Loser of the week</div>
     <div id="roast-name" class="name"></div>
     <p id="roast-msg"></p>
@@ -1889,7 +1889,7 @@ function moneyAgg(){
 }
 
 /* ---------- winner renames the loser ---------- */
-// The latest finalised week's winner(s) can give the wooden spoon a nickname.
+// The latest finalised week's winner(s) can give the moron a nickname.
 // It shows wherever their name does until the next week is finalised; their
 // real name is kept in realName (admin screens and finalised tables use it).
 function latestFinalGw(){ const w = finalisedWeeks(); return w.length ? w[w.length - 1].gw : null; }
@@ -2367,7 +2367,7 @@ const ROASTS = [
   "{name} propping up the table with {pts} points. Piss-poor. Genuinely embarrassing.",
   "Oi {name} — a coin toss would've beaten you this week. A COIN. You donkey.",
   "{name} finished bottom. The lads thank you for the donation, you beautiful idiot.",
-  "Wooden spoon for {name}: {pts} points of pure, uncut garbage.",
+  "Moron of the week: {name}. {pts} points of pure, uncut garbage.",
   "Someone check on {name} — {pts} points. Were you watching the games with your eyes shut, mate?",
   "{name}, that was shite. Historically shite. Frame it and hang it in the downstairs bog.",
   "Bad news {name}: you're this week's loser. Worse news: everyone's already screenshotted it.",
@@ -2389,10 +2389,10 @@ function pickMsg(cat, builtins, seed, subs, pid){
   return msg;
 }
 // ---- player heads ----
-// Last finalised week: the winner wears a crown and the wooden spoon a clown
+// Last finalised week: the winner wears a crown and the moron (bottom) a MORON stamp
 // nose — on every head of theirs in the app — until the next week is finalised.
 let COSTUME_CACHE = { key: null, v: null };
-// rubber MORON stamp across the head of the moron of the week (last week's wooden spoon)
+// rubber MORON stamp across the head of the moron of the week (bottom of last week)
 const MORON_STAMP = `<span class="mstamp" aria-hidden="true"><svg viewBox="0 0 100 40"><g transform="rotate(-16 50 20)" filter="url(#lf-ink)">
   <rect x="5" y="7" width="90" height="26" rx="4" fill="rgba(10,0,4,.35)" stroke="#ff3355" stroke-width="4.5"/>
   <text x="50" y="27.5" text-anchor="middle" font-family="Oswald,Impact,sans-serif" font-weight="700" font-size="19" letter-spacing="2.5" fill="#ff3355">MORON</text></g></svg></span>`;
@@ -2404,7 +2404,7 @@ function weekCostumes(){
     (g.winners?.length ? g.winners : g.table.filter(r => r.rank === 1)).forEach(x => v.crown.add(x.pid));
     const max = Math.max(...g.table.map(r => r.rank || 1));
     if (max > 1) g.table.filter(r => r.rank === max).forEach(x => v.spoon.add(x.pid));
-    v.spoon.forEach(p => v.clown.add(p)); // the wooden spoon is the moron of the week
+    v.spoon.forEach(p => v.clown.add(p)); // bottom of the week = the moron
   }
   COSTUME_CACHE = { key, v };
   return v;
@@ -2507,11 +2507,11 @@ function replayAnim(el){
 function flushFace(elId, pids){
   const el = $(elId);
   const faces = (pids || []).filter(p => AVATARS[p]).slice(0, 3);
-  if (!el || !faces.length) return setFace(elId, pids, "🥄", "red");
+  if (!el || !faces.length) return setFace(elId, pids, "🤪", "red");
   el.classList.add("hasface");
   el.innerHTML = `<div class="flush play animtap" onclick="replayAnim(this)" title="Tap to flush again">
     <div class="fl-toilet">🚽</div><div class="fl-swirl"></div>
-    <div class="fl-head"><span class="facestack">${faces.map(p => `<img class="bigface ring-red" src="${AVATARS[p]}" alt="">`).join("")}<span class="facebadge">🥄</span></span></div>
+    <div class="fl-head"><span class="facestack">${faces.map(p => `<img class="bigface ring-red" src="${AVATARS[p]}" alt="">`).join("")}<span class="facebadge">🤪</span></span></div>
     <div class="fl-word">FLUSH!</div>
     <span class="fl-drop d1">💧</span><span class="fl-drop d2">💧</span><span class="fl-drop d3">💧</span></div>`;
 }
@@ -2903,7 +2903,7 @@ function recapSlides(gw){
   const max = Math.max(...t.map(r => r.rank || 1));
   if (max > 1){
     const losers = t.filter(r => r.rank === max), names = losers.map(l => l.name).join(" & ");
-    slides.push({ html: `<div class="rc-lbl">🥄 Wooden spoon · moron of the week</div><div id="rc-spoon" class="roast-spoon rc-face"></div>
+    slides.push({ html: `<div class="rc-lbl">🤪 Moron of the week</div><div id="rc-spoon" class="roast-spoon rc-face"></div>
         <div class="rc-big red">${losers.map(fn).join(" & ")}</div><div class="rc-sub">${losers[0].pts} pts${losers.some(l => l.pid === MYPID) ? " — yes, you" : ""}</div>
         <p class="rc-msg">${esc(pickMsg("loser", ROASTS, gw, { name: names, pts: losers[0].pts }, losers.length === 1 ? losers[0].pid : null))}</p>
         ${gw === latestFinalGw() && losers.some(l => canNickname(l.pid)) ? `<div class="nagbtns" style="justify-content:center">${losers.filter(l => canNickname(l.pid)).map(l => `<button class="btn btn-gold" onclick="setNickname('${esc(l.pid)}')">✍️ Rename ${esc(realName(l.pid).split(" ")[0])} for the week</button>`).join("")}</div>` : ""}`,
@@ -2920,7 +2920,7 @@ function recapSlides(gw){
         ${me.monkey ? `<p class="rc-msg">🐒 The Monkey picked ${me.monkey} game${me.monkey > 1 ? "s" : ""} for you. ${me.rank === 1 ? "Thank the Monkey." : "Maybe let it do them all."}</p>` : ""}
         ${money ? `<p class="rc-msg">${money}</p>` : ""}` });
   }
-  slides.push({ html: `<div class="rc-lbl">The table · GW ${gw}</div><table class="rc-tbl">${t.map(r => `<tr class="${r.pid === MYPID ? "me" : ""}"><td>${r.rank === 1 ? "🥇" : r.rank === 2 ? "🥈" : r.rank === max && max > 1 ? "🥄" : r.rank}</td><td>${avatarImg(r.pid, "ava-sm")}${fn(r)}</td><td class="n">${r.pts}</td></tr>`).join("")}</table>
+  slides.push({ html: `<div class="rc-lbl">The table · GW ${gw}</div><table class="rc-tbl">${t.map(r => `<tr class="${r.pid === MYPID ? "me" : ""}"><td>${r.rank === 1 ? "🥇" : r.rank === 2 ? "🥈" : r.rank === max && max > 1 ? "🤪" : r.rank}</td><td>${avatarImg(r.pid, "ava-sm")}${fn(r)}</td><td class="n">${r.pts}</td></tr>`).join("")}</table>
       <div class="nagbtns" style="justify-content:center;margin-top:16px"><button class="btn btn-gold" onclick="closeRecap();shareResultVideo(${gw})">🎬 Share video</button><button class="btn" onclick="shareResult(${gw}, this)">📤 Share picture</button></div>`, d: 12 });
   return slides;
 }
@@ -3338,7 +3338,7 @@ function flashGoals(){
 const BADGES = {
   sniper:   { e:"🎯", t:"Sniper",          d:"most exact scores this season" },
   banker:   { e:"💰", t:"The Banker",      d:"most money won this season" },
-  spoon:    { e:"🥄", t:"Wooden Spoonist", d:"most last-place finishes" },
+  spoon:    { e:"🤪", t:"Serial Moron",    d:"most moron-of-the-week finishes" },
   deluded:  { e:"🤡", t:"Deluded",         d:"most predictions that scored nothing" },
   hattrick: { e:"🎩", t:"Hat-trick",       d:"3+ exact scores in one week" },
   b2b:      { e:"👑", t:"Back-to-back",    d:"won two weeks running" },
@@ -3517,7 +3517,7 @@ function playerCardHtml(pid){
   const weeks = finalisedWeeks().filter(g => g.table.some(r => r.pid === pid));
   const form = weeks.slice(-6).map(g => {
     const r = g.table.find(x => x.pid === pid), max = Math.max(...g.table.map(x => x.rank || 1));
-    return `<span class="${r.rank === 1 ? "f1" : r.rank === max && max > 1 ? "fl" : ""}" title="GW ${g.gw}: ${r.pts} pts">${r.rank === 1 ? "🏆" : r.rank === max && max > 1 ? "🥄" : ordinal(r.rank)}<small style="opacity:.6"> GW${g.gw}</small></span>`;
+    return `<span class="${r.rank === 1 ? "f1" : r.rank === max && max > 1 ? "fl" : ""}" title="GW ${g.gw}: ${r.pts} pts">${r.rank === 1 ? "🏆" : r.rank === max && max > 1 ? "🤪" : ordinal(r.rank)}<small style="opacity:.6"> GW${g.gw}</small></span>`;
   }).join("");
   const won = weeks.filter(g => (g.winners?.length ? g.winners : g.table.filter(r => r.rank === 1)).some(w => w.pid === pid)).map(g => g.gw);
   const spoons = weeks.filter(g => { const max = Math.max(...g.table.map(x => x.rank || 1)); return max > 1 && g.table.find(x => x.pid === pid).rank === max; }).map(g => g.gw);
@@ -3537,7 +3537,7 @@ function playerCardHtml(pid){
     </div>`;
   if (form) html += `<div class="pc-sec"><h3>Form</h3><div class="pc-form">${form}</div></div>`;
   if (won.length || spoons.length || lmsWins.length) html += `<div class="pc-sec"><h3>Trophy cabinet</h3><div class="pc-troph">
-      ${won.length ? `🏆 Won GW ${won.join(", ")}<br>` : ""}${lmsWins.length ? `👑 Last Man round ${lmsWins.join(", ")}<br>` : ""}${spoons.length ? `🥄 Wooden spoon GW ${spoons.join(", ")}` : ""}</div></div>`;
+      ${won.length ? `🏆 Won GW ${won.join(", ")}<br>` : ""}${lmsWins.length ? `👑 Last Man round ${lmsWins.join(", ")}<br>` : ""}${spoons.length ? `🤪 Moron of the week GW ${spoons.join(", ")}` : ""}</div></div>`;
   if (bd.length) html += `<div class="pc-sec"><h3>Badges</h3>${bd.map(b => { const B = BADGES[b.key];
       return `<div class="pc-badge"><span class="bdg">${B.e}</span><div><b>${esc(B.t)}</b>${b.n > 1 || ["sniper","spoon","deluded","banker"].includes(b.key) ? ` (${b.key === "banker" ? fmtMoney(b.n) : b.n})` : ""} <span class="faint">${esc(B.d)}</span></div></div>`; }).join("")}</div>`;
   const nl = nemesisLines(pid);
@@ -3865,7 +3865,7 @@ function paintCard(x, A, t){
     const cy = y + rh * 0.68;
     if (rp > 0){
       x.save(); x.globalAlpha = rp; x.translate((1 - rp) * 700, 0);
-      const medal = r.rank === 1 ? "🥇" : r.rank === 2 ? "🥈" : r.rank === 3 ? "🥉" : lose.has(r.pid) ? "🥄" : String(r.rank);
+      const medal = r.rank === 1 ? "🥇" : r.rank === 2 ? "🥈" : r.rank === 3 ? "🥉" : lose.has(r.pid) ? "🤪" : String(r.rank);
       x.font = `700 ${Math.round(rh * .55)}px ${F}`;
       x.textAlign = "center"; x.fillStyle = "#8fa3c0"; x.fillText(medal, tx + 22, cy);
       x.textAlign = "left"; x.fillStyle = r.rank === 1 ? "#ffd75e" : lose.has(r.pid) ? "#ff8a9c" : "#e8eef8";
@@ -3892,7 +3892,7 @@ function paintCard(x, A, t){
     y += 8;
     x.globalAlpha = at(4.0, .5);
     x.fillStyle = "#ff8a9c"; x.font = `italic 600 32px ${F}`;
-    const ls = wrapLines(x, "🥄 " + d.roast, W - 160).slice(0, 3);
+    const ls = wrapLines(x, "🤪 " + d.roast, W - 160).slice(0, 3);
     for (const l of ls){ x.fillText(l, W/2, y); y += 42; }
     x.globalAlpha = 1;
   }
@@ -4037,7 +4037,7 @@ async function shareResultVideo(gw, alt){
   }
 }
 /* ---------- season awards ceremony (video) ---------- */
-// The season so far as an awards show: champion, wooden spoonist, sniper,
+// The season so far as an awards show: champion, serial moron, sniper,
 // banker, deluded — and where the Monkey would finish.
 function ceremonyData(){
   const rows = seasonAgg(null);
@@ -4048,7 +4048,7 @@ function ceremonyData(){
   const champ = rows[0];
   aw.push({ e: "🏆", t: "Player of the season", pid: champ.pid, name: nm(champ.pid), stat: `${champ.wins} weekly win${champ.wins === 1 ? "" : "s"} · ${champ.pts} pts`, col: "#ffd75e" });
   const sp = holder("spoon")[0];
-  if (sp) aw.push({ e: "🥄", t: "Wooden Spoonist", pid: sp.pid, name: nm(sp.pid), stat: `bottom ${sp.n} time${sp.n === 1 ? "" : "s"}`, col: "#ff8a9c" });
+  if (sp) aw.push({ e: "🤪", t: "Moron of the Season", pid: sp.pid, name: nm(sp.pid), stat: `moron of the week ${sp.n} time${sp.n === 1 ? "" : "s"}`, col: "#ff8a9c" });
   const sn = holder("sniper")[0];
   if (sn) aw.push({ e: "🎯", t: "The Sniper", pid: sn.pid, name: nm(sn.pid), stat: `${sn.n} exact scores`, col: "#8fe3ff" });
   const bk = holder("banker")[0];
@@ -4968,7 +4968,7 @@ function weekParts(gw){
     ${gwDoc.pot!==undefined?`<div class="banner info">💰 Pot: <b>${fmtMoney(gwDoc.pot)}</b> (${(gwDoc.table||[]).length} players × ${fmtMoney(gwDoc.stakeUsed||0)})</div>`:""}`;
     const maxRank = Math.max(...(gwDoc.table||[]).map(x=>x.rank||1));
     const spoons = (gwDoc.table||[]).filter(x=>x.rank===maxRank && maxRank>1);
-    if (spoons.length) html += `<div class="banner err">🥄 Wooden spoon: <b>${esc(spoons.map(s=>s.name).join(" & "))}</b> — ${spoons[0].pts} pts. Shameful scenes.</div>`;
+    if (spoons.length) html += `<div class="banner err">🤪 Moron of the week: <b>${esc(spoons.map(s=>s.name).join(" & "))}</b> — ${spoons[0].pts} pts. MORON stamp on, all week.</div>`;
     html += `<div class="sharerow"><button class="btn" onclick="openRecap(${gw})">▶ Recap</button><button class="btn btn-gold" onclick="shareResultVideo(${gw})">🎬 Share video</button><button class="btn" onclick="shareResult(${gw}, this)">📤 Share picture</button><span class="faint">For the group chat — winner, table, pot and the roast. The video's got the crown drop and the flush${lmsCardData(gw) ? ", then the Last Man trapdoor" : ""}.</span></div>`;
     const sl = weekSuperlatives(gw);
     if (sl.length) sups = `<div class="panel"><h2>🏅 Superlatives</h2>${sl.map(x => `<div class="supline"><span class="supe">${x.e}</span><b>${esc(x.t)}</b> — ${esc(x.txt)}</div>`).join("")}</div>`;
@@ -5076,7 +5076,7 @@ function renderBoard(){
       <td class="num"><b>${r.pts}</b></td><td class="num">${r.exact}</td></tr>`;
   });
   if (!rows.length) html += `<tr><td colspan="5" class="muted">Nothing here yet — the table fills up once the admin finalises a gameweek.</td></tr>`;
-  html += `</table></div>${rows.length && !sel ? `<div class="sharerow" style="margin-top:12px"><button class="btn btn-gold" onclick="shareCeremony()">🏆 Season awards video</button><span class="faint">Champion, spoonist, sniper, banker, most deluded — and where the Monkey would finish.</span></div>` : ""}</div>`;
+  html += `</table></div>${rows.length && !sel ? `<div class="sharerow" style="margin-top:12px"><button class="btn btn-gold" onclick="shareCeremony()">🏆 Season awards video</button><span class="faint">Champion, serial moron, sniper, banker, most deluded — and where the Monkey would finish.</span></div>` : ""}</div>`;
 
   // money: the kitty if it's on, else running balances since the last settle-up
   if (kittyOn()){
@@ -5232,7 +5232,7 @@ function renderAdmin(){
       ${customised.length ? `Personalised so far: <b>${esc(customised.join(", "))}</b>.` : ""}</p>
     <div class="grid2">
       <div class="field"><label>🏆 Winner congrats</label><textarea id="msg-winner" rows="5" placeholder="One message per line — they rotate">${esc((mscope.winner||[]).join("\n"))}</textarea></div>
-      <div class="field"><label>🥄 Weekly loser roast</label><textarea id="msg-loser" rows="5" placeholder="One message per line — they rotate">${esc((mscope.loser||[]).join("\n"))}</textarea></div>
+      <div class="field"><label>🤪 Moron of the week roast</label><textarea id="msg-loser" rows="5" placeholder="One message per line — they rotate">${esc((mscope.loser||[]).join("\n"))}</textarea></div>
       <div class="field"><label>⚽ Still in it</label><textarea id="msg-stillin" rows="5" placeholder="One message per line — they rotate">${esc((mscope.stillin||[]).join("\n"))}</textarea></div>
       <div class="field"><label>💀 Out mid-week (LOSER!)</label><textarea id="msg-out" rows="5" placeholder="One message per line — they rotate">${esc((mscope.out||[]).join("\n"))}</textarea></div>
     </div>

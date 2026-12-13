@@ -56,16 +56,16 @@ league with your mates. No app to install — it runs in the browser from GitHub
     reminders a day and two hours before — or subscribe to `data/deadlines.ics` (published by
     the fixtures bot) and it keeps itself up to date.
   - *Monday Recap*: the first time you open the app after a week is finalised, a tap-through
-    story — crown drop for the winner, flush for the spoon, the Monkey's week, the Last Man
+    story — crown drop for the winner, flush for the moron, the Monkey's week, the Last Man
     trapdoor, your week, the table and share buttons. ▶ Recap replays it.
-  - *Costumes*: last week's winner wears a crown and the wooden spoon — **moron of the week** —
+  - *Costumes*: last week's winner wears a crown and the **moron of the week** (bottom)
     a red MORON stamp on every head of theirs until the next week is finalised —
-    and the winner can **rename the wooden spoon** for the week (needs the `nicknames` rules block).
+    and the winner can **rename the moron** for the week (needs the `nicknames` rules block).
   - *💩 Shit pick*: tap a mate's pick once picks are showing (even before the game) to call it
     shit — counts on the pick, a splat on their head; tap again to take it back (up to
     full time). If the pick comes in, the 💩 lands back on whoever threw it (needs the `tomatoes`
     rules block).
-  - *Season awards video*: 🏆 under the Leaderboard — champion, spoonist, sniper, banker, most
+  - *Season awards video*: 🏆 under the Leaderboard — champion, serial moron, sniper, banker, most
     deluded and where the Monkey would finish.
   - *Goal flashes*: when a goal lands mid-game, a toast says what it did — whose exact
     score just died, who's now on for one, who's taken the lead. Tap it for the match facts.
@@ -75,7 +75,7 @@ league with your mates. No app to install — it runs in the browser from GitHub
   - *Superlatives*: a weekly line-up on a finalised week (Sniper, Lone genius,
     Deluded, Duck, Photo finish, Daylight…).
   - *Badges*: season titles that move with the record holder (🎯 Sniper, 💰 The Banker,
-    🥄 Wooden Spoonist, 🤡 Deluded) and permanent achievements (🎩 Hat-trick, 👑 Back-to-back,
+    🤪 Serial Moron, 🤡 Deluded) and permanent achievements (🎩 Hat-trick, 👑 Back-to-back,
     🦆 Duck, 🐒 Beaten by a Monkey), shown beside names on the Leaderboard and on player cards.
 
 Everything is free: GitHub Pages hosting, GitHub Actions, the FPL API, and Firebase's
@@ -199,7 +199,7 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
-    // Nicknames — the week's winner renames the wooden spoon until the next week is finalised.
+    // Nicknames — the week's winner renames the moron until the next week is finalised.
     match /nicknames/{docId} {
       allow read: if signedIn();
       allow create, update: if isAdmin() || (
