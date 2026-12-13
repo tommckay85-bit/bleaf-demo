@@ -1475,6 +1475,28 @@ async function loadHistory(gw, force){
     if ((j.events || []).length !== had) renderAll();
   } catch(e){}
 }
+// The race chart's event log. The fixtures bot records goals as they happen,
+// but GitHub sometimes skips its runs during the games; any game it never saw
+// in play is filled in as one step at its full time (kick-off + ~1h45), so the
+// chart still shows the week game by game.
+function raceHistory(gw){
+  const h = HISTORY[gw], rec = (h && h.events) || [];
+  const live = new Set();
+  rec.forEach(e => (e.changes || []).forEach(c => { if (!c.finished) live.add(+c.id); }));
+  const ev = rec.map(e => ({ t: e.t, changes: (e.changes || []).filter(c => live.has(+c.id)) })).filter(e => e.changes.length);
+  const slot = {}; // same kick-off: a minute apart, so each game is its own step
+  for (const f of gwFixtures(gw).slice().sort((a, b) => String(a.kickoff).localeCompare(String(b.kickoff)) || a.id - b.id)){
+    if (live.has(+f.id) || !f.kickoff) continue;
+    const r = fixtureResult(gw, f);
+    if (!r) continue;
+    const base = Math.round(new Date(f.kickoff).getTime() / 1000) + 105 * 60, k = slot[base] = (slot[base] || 0) + 1;
+    ev.push({ t: base + (k - 1) * 60, changes: [{ id: f.id, hs: r.h, as: r.a, finished: true }] });
+  }
+  ev.sort((a, b) => a.t - b.t);
+  const out = [];
+  for (const e of ev){ const last = out[out.length - 1]; if (last && last.t === e.t) last.changes.push(...e.changes); else out.push({ t: e.t, changes: [...e.changes] }); }
+  return out.length ? { gw, events: out } : null;
+}
 // Replays the event log: at each score change, every player's provisional
 // points as they stood in that moment.
 function pointsTimeline(gw, hist){
@@ -1534,7 +1556,7 @@ function racePlayers(){
     .sort((a,b) => a[1].name.localeCompare(b[1].name)).map(([pid]) => pid);
 }
 function raceSvg(gw){
-  const tl = pointsTimeline(gw, HISTORY[gw]);
+  const tl = pointsTimeline(gw, raceHistory(gw));
   if (!tl || tl.times.length < 3 || !tl.series.length) return "";
   const order = racePlayers();
   // phones get a narrower canvas so heads and names don't shrink to specks
@@ -1687,7 +1709,7 @@ function raceExplode(svg, h, hx, hy){
   requestAnimationFrame(frame);
 }
 function raceHover(gw, e){
-  const svg = $("race-svg"), tl = pointsTimeline(gw, HISTORY[gw]);
+  const svg = $("race-svg"), tl = pointsTimeline(gw, raceHistory(gw));
   if (!svg || !tl) return;
   const rect = svg.getBoundingClientRect();
   const W=RACE_ANIM?.W || raceW(), L=30, R=RACE_R, n = tl.times.length;
