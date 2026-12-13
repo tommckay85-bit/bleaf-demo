@@ -4383,8 +4383,10 @@ function lmsState(){
   const pickGw = winners ? null : (gws.find(g => !gwLocked(g)) ?? null);
   return { entrants, alive, out, brink, weeks, winners, endGw, pickGw, wipeout, pot: lmsPot(), rollover: lmsRollover(), buyIns: lmsBuyIns() };
 }
-// Once a gameweek is under way, anyone still standing can pick (or switch to)
-// any team whose game hasn't kicked off — no pick by the last kick-off = out.
+// Picks can be switched until the week's first kick-off, then they're locked.
+// Anyone still standing who hasn't picked by then can still choose a team
+// whose game hasn't kicked off (locked once chosen) — none by the last
+// kick-off = out.
 function lmsLateGw(){
   const r = LMS.round;
   if (!r) return null;
@@ -4407,7 +4409,7 @@ async function saveLmsPick(gw, team){
   if (!st || (!late && (st.pickGw !== gw || gwLocked(gw)))) return msg("Too late — that gameweek has locked.");
   if (late && kickedOffLive(lmsTeamFixture(gw, team) || {})) return msg("Too late for that one — their game's already kicked off.");
   const cur = lmsPickOf(MYPID, gw);
-  if (late && cur !== null && cur !== team && kickedOffLive(lmsTeamFixture(gw, cur) || {})) return msg("You're locked in — your team's game has already kicked off.");
+  if (late && cur !== null) return msg("You're locked in — picks can't be changed once the week's started.");
   if (!st.entrants.includes(MYPID) || st.out[MYPID]) return msg("You're not in this round.");
   if (lmsUsedTeams(MYPID, gw)[team] !== undefined) return msg("You've already used them this round.");
   if (!lmsTeamFixture(gw, team)) return msg("They don't play this week.");
@@ -4438,7 +4440,6 @@ function lmsFieldHtml(st){
     if (!pick && gw === st.pickGw) return hidden(lmsPickOf(pid, gw));
     if (!pick) return `<td></td>`;
     if (pick.team === null && pick.outcome === "pending") return hidden(null);
-    if (pick.outcome === "pending" && pid !== MYPID && !kickedOffLive(lmsTeamFixture(gw, pick.team) || {})) return hidden(pick.team);
     const cls = pick.outcome === "win" || pick.outcome === "void" ? "lc-win" : pick.outcome === "pending" ? "lc-pend" : "lc-dead";
     return `<td><span class="lc ${cls}" title="GW ${gw}: ${pick.team === null ? "no pick" : esc(teamName(pick.team))} — ${LMS_WORD[pick.outcome]}">${pick.team === null ? "✗" : esc(teamShort(pick.team))}</span></td>`;
   };
@@ -4474,9 +4475,9 @@ function lmsNudgeHtml(){
 }
 function lmsPickPanel(gw, late){
   const mine = lmsPickOf(MYPID, gw), used = lmsUsedTeams(MYPID, gw);
-  const lockedIn = mine !== null && kickedOffLive(lmsTeamFixture(gw, mine) || {});
+  const lockedIn = late && mine !== null; // once the week's started a pick is final
   let html = `<div class="panel ${late ? "lmslate" : ""}"><h2>Your pick · GW ${gw}${late ? ` <span class="tag" style="color:var(--gold)">under way</span>` : ""}</h2>
-    <p class="faint" style="margin-bottom:10px">Pick one team to <b>win</b>. Draw or defeat and you're out. Each team once per round. You can pick or switch until your team kicks off; no pick by the last kick-off and you're out.${mine !== null ? ` You're on <b style="color:var(--gold)">${esc(teamName(mine))}</b>${lockedIn ? " — locked in." : " — tap another to switch."}` : ""}</p>
+    <p class="faint" style="margin-bottom:10px">Pick one team to <b>win</b>. Draw or defeat and you're out. Each team once per round. ${late ? "The week's started and you haven't picked — you can still choose from the games that <b>haven't kicked off</b>, but once you pick it's locked." : "Switch as often as you like until the first kick-off of the week — then it's locked. Forget, and you can still pick from games that haven't kicked off."}${mine !== null ? ` You're on <b style="color:var(--gold)">${esc(teamName(mine))}</b>${lockedIn ? " — locked in." : " — tap another to switch."}` : ""}</p>
     <div class="lmsgrid">`;
   for (const f of gwFixtures(gw)){
     const gone = kickedOffLive(f) || lockedIn;
@@ -4530,14 +4531,14 @@ function renderLms(){
   } else if (meIn && !st.winners && (st.pickGw !== null || lmsLateGw() !== null)){
     const lateGw = lmsLateGw();
     const lm = lateGw !== null ? lmsPickOf(MYPID, lateGw) : null;
-    if (lateGw !== null && lmsLateOpen(lateGw, MYPID) && !st.brink[MYPID] && (lm === null || !kickedOffLive(lmsTeamFixture(lateGw, lm) || {}))) html += lmsPickPanel(lateGw, true);
+    if (lateGw !== null && lmsLateOpen(lateGw, MYPID) && !st.brink[MYPID] && lm === null) html += lmsPickPanel(lateGw, true);
     if (st.pickGw !== null) html += lmsPickPanel(st.pickGw, false);
   } else if (!meIn){
     html += `<div class="banner info">You're not in this round — speak to the admin if you want in next time.</div>`;
   }
   // the field: one row per player, one column per gameweek of the round
   html += `<div class="panel"><h2>The field</h2>${lmsTrapHtml(st)}${lmsFieldHtml(st)}
-    <p class="faint lf-key"><span class="lc lc-win">LEE</span> won · <span class="lc lc-pend">LIV</span> playing · <span class="lc lc-dead">CHE</span> out · <span class="lc">✓</span> picked, hidden till their game kicks off. Everyone out in the same week = the pot rolls over.</p></div>`;
+    <p class="faint lf-key"><span class="lc lc-win">LEE</span> won · <span class="lc lc-pend">LIV</span> playing · <span class="lc lc-dead">CHE</span> out · <span class="lc">✓</span> picked, hidden till the first kick-off. Everyone out in the same week = the pot rolls over.</p></div>`;
   html += lmsHistoryHtml();
   el.innerHTML = html;
   const fw = el.querySelector(".lf-wrap");
