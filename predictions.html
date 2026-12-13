@@ -791,6 +791,8 @@ tr.ghostrow td{opacity:.6;font-style:normal;border-top:1px dashed var(--line)}
 @keyframes tomsplat{0%{transform:scale(.2);opacity:1}30%{transform:scale(1.15)}100%{transform:scale(1.05);opacity:0}}
 .calrow{display:flex;flex-wrap:wrap;align-items:center;gap:10px;justify-content:center;margin:4px 0 14px}
 .pccard .h2hcard{margin-top:30px}
+.kset.kopen{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:6px 10px}
+.kset.kopen summary{color:var(--ink)}
 </style>
 </head>
 <body>
@@ -2228,14 +2230,19 @@ function kittySaveSettings(){
 function kittyQuickStartHtml(open){
   const gws = allGws(), def = KITTY.startGw ?? (gws.find(g => !gwLocked(g)) ?? gws[gws.length - 1] ?? null);
   const r = LMS.round, paid = r && (KITTY.lmsPaid || []).includes(r.no || 1);
+  // what they were given last time (the most common opening amount)
+  const starts = (KITTY.entries || []).filter(e => e.kind === "start"), cnt = {};
+  starts.forEach(e => cnt[e.amt] = (cnt[e.amt] || 0) + 1);
+  const cur = starts.length ? +Object.entries(cnt).sort((a, b) => b[1] - a[1])[0][0] : null;
   const body = `<div class="cfgrow">
       <div class="field"><label>Counts from GW</label><select id="kq-start">${gws.map(g => `<option value="${g}" ${g === def ? "selected" : ""}>GW ${g}</option>`).join("")}</select></div>
-      <div class="field"><label>Everyone starts with (£)</label><input type="number" id="kq-amt" value="${KITTY.topup || 20}" min="0" step="1"></div>
+      <div class="field"><label>Everyone starts with (£)</label><input type="number" id="kq-amt" value="${cur ?? (KITTY.topup || 20)}" min="0" step="0.5"></div>
     </div>
     ${r ? `<label class="lmstoggle"><input type="checkbox" id="kq-lms" ${paid || !kittyOn() ? "checked" : ""}> Everyone's already paid for Last Man round ${r.no || 1} (don't take the buy-in)</label>` : ""}
     <div class="cfgrow" style="margin-top:8px"><button class="btn btn-gold" onclick="kittyQuickStart()">🚀 ${kittyOn() ? "Reset opening balances" : "Start the kitty"}</button></div>`;
   return open ? `<div class="kbank" style="margin:10px 0"><b>🚀 Quick start</b><p class="faint" style="margin:4px 0 8px">Gives every active player the same opening balance from the gameweek you pick.</p>${body}</div>`
-    : `<details class="kset"><summary>🚀 Opening balances for everyone</summary>${body}</details>`;
+    : `<details class="kset kopen"><summary>✏️ <b>Opening balance: ${fmtMoney(cur ?? 0)} each from GW ${KITTY.startGw}</b> — tap to change</summary>
+        <p class="faint" style="margin:4px 0 8px">Changing it replaces everyone's opening balance — top-ups, pay-outs and weekly stakes stay as they are. For one person, use <b>Set…</b> next to their name.</p>${body}</details>`;
 }
 async function kittyQuickStart(){
   const startGw = +($("kq-start")?.value || 0) || null, amt = round2(+($("kq-amt")?.value || 0));
