@@ -2023,8 +2023,7 @@ async function shareWanted(gw, btn){
 /* ---------- call it a shit pick (💩) ---------- */
 // Tap a mate's pick once picks are showing to call it shit — even before the
 // game. Tap it again to take it back, up to full time. If the pick comes in
-// (it scores), the 💩 lands back on whoever threw it. Most 💩 stuck in a
-// finalised week = moron of the week (MORON stamp on their head).
+// (it scores), the 💩 lands back on whoever threw it.
 // (Stored in the "tomatoes" collection — the name predates the poo.)
 function pooBackfired(gw, target, fid){
   const f = gwFixtures(gw).find(x => x.id === +fid), res = f && fixtureResult(gw, f);
@@ -2393,28 +2392,19 @@ function pickMsg(cat, builtins, seed, subs, pid){
 // Last finalised week: the winner wears a crown and the wooden spoon a clown
 // nose — on every head of theirs in the app — until the next week is finalised.
 let COSTUME_CACHE = { key: null, v: null };
-// Moron of the week: whoever had the most 💩 stick to their picks (ones that
-// didn't come in) in a gameweek. Ties share it; no 💩 thrown, no moron.
-function moronsOf(gw){
-  const g = GAMEWEEKS["gw" + gw];
-  if (!g?.table) return { pids: [], n: 0 };
-  const c = g.table.map(r => ({ pid: r.pid, n: tomTotal(gw, r.pid) }));
-  const n = Math.max(0, ...c.map(x => x.n));
-  return { pids: n ? c.filter(x => x.n === n).map(x => x.pid) : [], n };
-}
-// rubber MORON stamp across the head of the moron of the week
+// rubber MORON stamp across the head of the moron of the week (last week's wooden spoon)
 const MORON_STAMP = `<span class="mstamp" aria-hidden="true"><svg viewBox="0 0 100 40"><g transform="rotate(-16 50 20)" filter="url(#lf-ink)">
   <rect x="5" y="7" width="90" height="26" rx="4" fill="rgba(10,0,4,.35)" stroke="#ff3355" stroke-width="4.5"/>
   <text x="50" y="27.5" text-anchor="middle" font-family="Oswald,Impact,sans-serif" font-weight="700" font-size="19" letter-spacing="2.5" fill="#ff3355">MORON</text></g></svg></span>`;
 function weekCostumes(){
-  const key = Object.keys(GAMEWEEKS).length + ":" + Object.values(GAMEWEEKS).filter(g => g.finalized).length + ":" + Object.values(TOMS).reduce((a, d) => a + Object.keys(d.hits || {}).length, 0);
+  const key = Object.keys(GAMEWEEKS).length + ":" + Object.values(GAMEWEEKS).filter(g => g.finalized).length;
   if (COSTUME_CACHE.key === key) return COSTUME_CACHE.v;
   const w = finalisedWeeks(), g = w[w.length - 1], v = { crown: new Set(), clown: new Set(), spoon: new Set(), gw: g?.gw ?? null };
   if (g){
     (g.winners?.length ? g.winners : g.table.filter(r => r.rank === 1)).forEach(x => v.crown.add(x.pid));
     const max = Math.max(...g.table.map(r => r.rank || 1));
     if (max > 1) g.table.filter(r => r.rank === max).forEach(x => v.spoon.add(x.pid));
-    moronsOf(g.gw).pids.forEach(p => v.clown.add(p));
+    v.spoon.forEach(p => v.clown.add(p)); // the wooden spoon is the moron of the week
   }
   COSTUME_CACHE = { key, v };
   return v;
@@ -2913,17 +2903,12 @@ function recapSlides(gw){
   const max = Math.max(...t.map(r => r.rank || 1));
   if (max > 1){
     const losers = t.filter(r => r.rank === max), names = losers.map(l => l.name).join(" & ");
-    slides.push({ html: `<div class="rc-lbl">🥄 Wooden spoon</div><div id="rc-spoon" class="roast-spoon rc-face"></div>
+    slides.push({ html: `<div class="rc-lbl">🥄 Wooden spoon · moron of the week</div><div id="rc-spoon" class="roast-spoon rc-face"></div>
         <div class="rc-big red">${losers.map(fn).join(" & ")}</div><div class="rc-sub">${losers[0].pts} pts${losers.some(l => l.pid === MYPID) ? " — yes, you" : ""}</div>
         <p class="rc-msg">${esc(pickMsg("loser", ROASTS, gw, { name: names, pts: losers[0].pts }, losers.length === 1 ? losers[0].pid : null))}</p>
         ${gw === latestFinalGw() && losers.some(l => canNickname(l.pid)) ? `<div class="nagbtns" style="justify-content:center">${losers.filter(l => canNickname(l.pid)).map(l => `<button class="btn btn-gold" onclick="setNickname('${esc(l.pid)}')">✍️ Rename ${esc(realName(l.pid).split(" ")[0])} for the week</button>`).join("")}</div>` : ""}`,
       after: () => flushFace("rc-spoon", losers.map(l => l.pid)) });
   }
-  const mo = moronsOf(gw);
-  if (mo.pids.length) slides.push({ html: `<div class="rc-lbl">💩 Moron of the week</div><div class="rc-face">${mo.pids.map(p => avatarImg(p, "ava-pc") || '<div class="pc-blank">🤡</div>').join("")}</div>
-      <div class="rc-big red">${mo.pids.map(p => esc(p === MYPID ? "You" : PLAYERS[p]?.name || nameOfAny(p))).join(" & ")}</div>
-      <div class="rc-sub">${mo.n} 💩 stuck to ${mo.pids.length === 1 && mo.pids[0] === MYPID ? "your" : "their"} picks</div>
-      <p class="rc-msg">MORON stamp on the head, all week. The lads have spoken.</p>` });
   if (typeof monkeySlide === "function"){ const m = monkeySlide(gw); if (m) slides.push(m); }
   if (lmsCardData(gw)) slides.push({ html: `<div class="rc-lbl">🪓 Last Man Standing · GW ${gw}</div><div style="margin-top:14px">${lmsTrapHtml(lmsState(), { force: true })}</div>`, d: 7 });
   const me = t.find(r => r.pid === MYPID);
@@ -4851,7 +4836,7 @@ function renderPredict(){
     if (openFx.length && others.length) html += `<p class="faint" style="margin-top:8px">${lockByGame()
       ? "✓ = they've predicted that game — scores show at kick-off. No pick by kick-off and the 🐒 Monkey picks for you."
       : "✓ = they've predicted that game — everyone's picks show at the first kick-off. Anything not picked by then, the 🐒 Monkey picks."}${revealed ? "" : " Scroll sideways to see everyone — your picks stay put."}</p>`;
-    if (revealed && others.length) html += `<p class="faint" style="margin-top:${openFx.length ? 2 : 8}px">💩 Tap a mate's pick to call it shit (tap again to take it back, up to full time). If it comes in, it lands on you. Most 💩 by the end of the week = MORON of the week.</p>`;
+    if (revealed && others.length) html += `<p class="faint" style="margin-top:${openFx.length ? 2 : 8}px">💩 Tap a mate's pick to call it shit (tap again to take it back, up to full time). If it comes in, it lands on you.</p>`;
   }
   if (fx.length && !out && !locked){
     // green "saved" state when what's typed matches what's stored, so nobody

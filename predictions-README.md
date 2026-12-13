@@ -58,8 +58,8 @@ league with your mates. No app to install — it runs in the browser from GitHub
   - *Monday Recap*: the first time you open the app after a week is finalised, a tap-through
     story — crown drop for the winner, flush for the spoon, the Monkey's week, the Last Man
     trapdoor, your week, the table and share buttons. ▶ Recap replays it.
-  - *Costumes*: last week's winner wears a crown and the **moron of the week** (most 💩 stuck
-    to their picks) a red MORON stamp on every head of theirs until the next week is finalised —
+  - *Costumes*: last week's winner wears a crown and the wooden spoon — **moron of the week** —
+    a red MORON stamp on every head of theirs until the next week is finalised —
     and the winner can **rename the wooden spoon** for the week (needs the `nicknames` rules block).
   - *💩 Shit pick*: tap a mate's pick once picks are showing (even before the game) to call it
     shit — counts on the pick, a splat on their head; tap again to take it back (up to
