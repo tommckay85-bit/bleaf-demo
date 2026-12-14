@@ -641,9 +641,10 @@ const FIREBASE_STUB = `
   const toastTxt = await page.textContent('#toasts .toast');
   assert(toastTxt.includes('score!') && toastTxt.includes('0–1'), 'toast headline: ' + toastTxt);
   await page.screenshot({ path: OUT + '/shot-14-goal-toast.png' });
-  await page.click('#toasts .toast');
+  assert(!!(await page.$('#toasts .toast .tx')), 'every alert has a close button');
+  await page.click('#toasts .toast .tdet');
   await page.waitForTimeout(150);
-  assert(await page.isVisible('#facts-overlay'), 'tapping the toast opens the match facts');
+  assert(await page.isVisible('#facts-overlay'), 'Details › opens the match facts');
   await page.click('#facts-overlay .btn');
   await page.evaluate(() => { const f = FEED.fixtures.find(x => x.id === 303); f.kickoff = f._ko; f.hs = null; f.as = null; if (window._ov303) GAMEWEEKS.gw3.overrides[303] = window._ov303; renderAll(); });
 
@@ -839,6 +840,13 @@ const FIREBASE_STUB = `
   assert(!!(await page.$('#roast-face .flush.play .fl-toilet')), 'loser card: flushed');
   assert((await page.$$('#toasts .tface')).length === 3, 'goal toast shows the heads it affects');
   assert(!!(await page.$('#toasts .tface.sad')) && !!(await page.$('#toasts .tface.joy')) && !!(await page.$('#toasts .tface.lead')), 'joy / face-plant / crowned reactions');
+  // tapping an alert just dismisses it; several goals at once = one combined alert
+  await page.evaluate(() => { document.querySelectorAll('#toasts .toast').forEach(x => x.remove()); showToast({ fid: 301, title: 'x', lines: ['y'] }); });
+  await page.click('#toasts .toast b'); await page.waitForTimeout(100);
+  assert((await page.$$('#toasts .toast')).length === 0 && !(await page.isVisible('#facts-overlay')), 'tap dismisses without opening the score pop-up');
+  await page.evaluate(() => { const real = goalFlashes; goalFlashes = () => [1,2,3].map(i => ({ fid: 300 + i, title: 'GOAL ' + i, lines: ['l'] })); flashGoals(); goalFlashes = real; });
+  assert((await page.$$('#toasts .toast')).length === 1 && (await page.textContent('#toasts .toast')).includes('3 goals'), 'three goals in one refresh = one alert');
+  await page.evaluate(() => document.querySelectorAll('#toasts .toast').forEach(x => x.remove()));
   await page.evaluate(() => { document.getElementById('toasts').remove(); renderAll(); });
   await page.evaluate(() => openPlayer('dave')); await page.waitForTimeout(200);
   const fight = await page.$eval('#pc-card .h2hcard', el => el.className);
