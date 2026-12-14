@@ -145,7 +145,10 @@ input::-webkit-outer-spin-button,input::-webkit-inner-spin-button{-webkit-appear
 /* goal flashes */
 #toasts{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:70;display:flex;flex-direction:column;gap:8px;width:min(420px,calc(100vw - 24px));pointer-events:none}
 .toast{pointer-events:auto;cursor:pointer;background:#0f1a2c;border:1px solid var(--steel-dim);border-left:5px solid var(--steel);border-radius:10px;padding:10px 14px;font-size:13.5px;line-height:1.45;color:var(--ink);box-shadow:0 10px 30px rgba(0,0,0,.55);animation:toastin .25s ease-out}
+.toast{position:relative;padding-right:40px}
 .toast b{display:block;font-size:15px;margin-bottom:2px}
+.toast .tx{position:absolute;top:6px;right:6px;width:28px;height:28px;border:0;border-radius:50%;background:rgba(255,255,255,.08);color:var(--ink);font-size:14px;line-height:28px;cursor:pointer;padding:0}
+.toast .tdet{margin-top:6px;background:none;border:1px solid var(--steel-dim);color:var(--steel);border-radius:8px;font-size:12px;padding:3px 8px;cursor:pointer}
 .toast.good{border-left-color:var(--green)}
 .toast.bad{border-left-color:var(--red)}
 @keyframes toastin{from{transform:translateY(-12px);opacity:0}to{transform:none;opacity:1}}
@@ -3368,16 +3371,23 @@ function showToast(t){
   el.className = "toast" + (t.good ? " good" : t.bad ? " bad" : "");
   const fx = { joy: "✨", sad: "💧", lead: "👑" };
   const faces = (t.faces || []).filter(x => AVATARS[x.pid]);
-  el.innerHTML = `<b>${esc(t.title)}</b>${t.lines.map(l => `<div>${esc(l)}</div>`).join("")}` +
-    (faces.length ? `<div class="tfaces">${faces.map(x => `<span class="tface ${x.mood}"><img src="${AVATARS[x.pid]}" alt=""><i class="tf-fx">${fx[x.mood]}</i>${esc(firstName(x.pid))}</span>`).join("")}</div>` : "");
-  el.onclick = () => { el.remove(); if (t.fid) showFacts(t.fid); };
+  el.innerHTML = `<button class="tx" title="Close">✕</button><b>${esc(t.title)}</b>${t.lines.map(l => `<div>${esc(l)}</div>`).join("")}` +
+    (faces.length ? `<div class="tfaces">${faces.map(x => `<span class="tface ${x.mood}"><img src="${AVATARS[x.pid]}" alt=""><i class="tf-fx">${fx[x.mood]}</i>${esc(firstName(x.pid))}</span>`).join("")}</div>` : "") +
+    (t.fid ? `<button class="tdet">Details ›</button>` : "");
+  // tapping anywhere just dismisses it; the score pop-up only if you ask for it
+  el.onclick = e => { el.remove(); if (t.fid && e.target.closest(".tdet")) showFacts(t.fid); };
   box.appendChild(el);
-  while (box.children.length > 3) box.firstChild.remove();
-  setTimeout(() => el.remove(), 10 * 1000);
+  while (box.children.length > 2) box.firstChild.remove();
+  setTimeout(() => el.remove(), 8 * 1000);
 }
+// Several goals landing in one refresh come as ONE alert, not a stack.
 function flashGoals(){
   const fl = goalFlashes();
-  if (ME) fl.forEach(showToast);
+  if (!ME || !fl.length) return;
+  if (fl.length === 1) return showToast(fl[0]);
+  const faces = {};
+  fl.forEach(t => (t.faces || []).forEach(x => faces[x.pid] = x));
+  showToast({ fid: 0, title: `⚽ ${fl.length} goals`, lines: [...fl.slice(0, 4).map(t => t.title), ...(fl.length > 4 ? [`+${fl.length - 4} more`] : [])], faces: Object.values(faces).slice(0, 6) });
 }
 
 /* ---------- badges & superlatives ---------- */
