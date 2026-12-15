@@ -563,21 +563,21 @@ LMS = { enabled:false, buyIn:5, round:null, history:[] }; LMS_PICKS = {};
 KITTY = { enabled:true, startGw:2, topup:20, payLink:'', bank:{}, entries:[
   { id:'a', pid:'tom', amt:20, kind:'topup', at:1 }, { id:'b', pid:'sam', amt:10, kind:'adjust', at:2 }, { id:'c', pid:'tom', amt:-5, kind:'payout', at:3 } ] };`);
 let kb = runJ('kittyBalances()');
-assert.strictEqual(kb.tom, 5, 'tom: £20 in, GW2 & GW3 stakes, £5 cashed out (GW1 is before the kitty)');
+assert.strictEqual(kb.tom, 20, 'tom: £20 in, GW2 & GW3 stakes, £5 cashed out, plus his GW1 win (the week before the kitty: winnings only)');
 assert.strictEqual(kb.sam, 10, 'sam: £10 opening, two stakes, won GW2 (£10)');
 assert.strictEqual(kb.gaz, 10, 'gaz: sat out GW2 (no stake), staked and won GW3');
 const tomEv = runJ(`kittyEvents().tom.map(e => e.amt)`);
-assert.deepStrictEqual(tomEv.slice().sort((a,b) => a-b), [-5,-5,-5,20], 'tom history: top-up, two stakes, cash-out');
+assert.deepStrictEqual(tomEv.slice().sort((a,b) => a-b), [-5,-5,-5,15,20], 'tom history: top-up, two stakes, cash-out, GW1 winnings');
 // Last Man: buy-ins come off, a won round's pot goes to the winner; rolled rounds pay nobody
 run(`LMS.history = [
   { no:1, startGw:2, endGw:3, buyIn:5, pids:['tom','sam','gaz'], pot:15, rolled:false, settled:false, winners:[{pid:'sam'}] },
   { no:0, startGw:1, endGw:1, buyIn:5, pids:['tom','sam'], pot:10, rolled:false, settled:false, winners:[{pid:'tom'}] },
   { no:2, startGw:3, endGw:3, buyIn:5, pids:['tom','gaz'], pot:10, rolled:true, settled:false, winners:[] } ]`);
 kb = runJ('kittyBalances()');
-assert.deepStrictEqual([kb.tom, kb.sam, kb.gaz], [-5, 20, 0], 'LMS: round 1 buy-ins + sam wins £15; pre-kitty round ignored; rolled round charges but pays nobody');
+assert.deepStrictEqual([kb.tom, kb.sam, kb.gaz], [10, 20, 0], 'LMS: round 1 buy-ins + sam wins £15; pre-kitty round ignored; rolled round charges but pays nobody');
 // in the red: IOU stamp on their head
-run(`AVATARS = { tom:'data:image/png;base64,AAAA', sam:'data:image/png;base64,AAAA' }; KITTY_BAL = kittyBalances();`);
-assert.ok(run(`avatarImg('tom','ava-sm')`).includes('class="iou"'), 'tom (−£5) gets the IOU stamp');
+run(`KITTY.entries.push({ id:'d', pid:'tom', amt:-15, kind:'payout', at:4 }); AVATARS = { tom:'data:image/png;base64,AAAA', sam:'data:image/png;base64,AAAA' }; KITTY_BAL = kittyBalances();`);
+assert.ok(run(`avatarImg('tom','ava-sm')`).includes('class="iou"'), 'tom (−£5 after cashing out £15 more) gets the IOU stamp');
 assert.ok(!run(`avatarImg('sam','ava-sm')`).includes('iou'), 'sam (in credit) does not');
 assert.ok(run(`avatarImg('tom','ava-th')`).includes('iouwrap blk'), 'block-level heads keep their layout');
 assert.strictEqual(runJ('kittyHeld()').bal, 15, 'held = sum of balances');

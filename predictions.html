@@ -2201,6 +2201,12 @@ function kittyEvents(){
   const tOf = gw => { const d = gwDeadline(gw); return d ? d.getTime() : gw * 864e5; };
   for (const e of KITTY.entries || [])
     add(e.pid, { amt: +e.amt || 0, label: e.note || KITTY_KIND[e.kind] || "Adjustment", kind: e.kind, t: +e.at || 0, id: e.id });
+  // The week just before the kitty started: its winnings go in automatically
+  // (the opening balances already allow for its stake) — unless they were
+  // added by hand already.
+  const pre = GAMEWEEKS["gw" + (s - 1)];
+  if (pre?.finalized && pre.payouts && !(KITTY.entries || []).some(e => e.kind === "win" && +e.gw === s - 1))
+    for (const [pid, amt] of Object.entries(pre.payouts)) add(pid, { amt: +amt || 0, label: `🏆 Won GW ${s - 1}`, kind: "win", t: tOf(s - 1) + 2 });
   for (const [id, g] of Object.entries(GAMEWEEKS)){
     const gw = +id.replace("gw", "");
     if (!g.finalized || gw < s || !Array.isArray(g.table)) continue;
@@ -2412,7 +2418,7 @@ function kittyAdminHtml(roster){
   if (claims.length) html += claims.map(c => `<div class="kclaim">⏳ <b>${esc(PLAYERS[c.pid].name)}</b> says they've paid <b>${fmtMoney(c.amt)}</b>
       <span class="kcb"><button class="btn btn-sm btn-gold" onclick="kittyConfirm('${c.pid}', true)">✓ It's landed</button><button class="btn btn-sm" onclick="kittyConfirm('${c.pid}', false)">✗</button></span></div>`).join("");
   const h = kittyHeld();
-  const cw = kittyCarryWeek();
+  const cw = null; // (pre-kitty winnings now go in automatically)
   if (cw) html += `<div class="kclaim">🏆 <span>GW ${cw.gw} was finalised before the kitty started (it counts from GW ${KITTY.startGw}), so its winnings aren't in yet: <b>${Object.entries(cw.payouts).filter(([, a]) => +a > 0).map(([pid, a]) => `${esc((PLAYERS[pid]?.realName || PLAYERS[pid]?.name || pid).split(" ")[0])} ${fmtMoney(+a)}`).join(", ")}</b></span>
       <span class="kcb"><button class="btn btn-sm btn-gold" onclick="kittyAddWinnings(${cw.gw})">Add to their kitty</button></span></div>`;
   html += `<div class="ktot"><span>Balances <b>${fmtSigned(h.bal)}</b></span>${h.lms ? `<span>+ Last Man pot <b>${fmtMoney(h.lms)}</b></span>` : ""}<span>= you should be holding <b style="color:var(--gold)">${fmtSigned(h.total)}</b></span></div>

@@ -922,14 +922,15 @@ const FIREBASE_STUB = `
   await page.click('button:has-text("Reset opening balances")'); await page.waitForTimeout(200);
   const qs2 = await page.evaluate(() => Object.keys(PLAYERS).filter(p => PLAYERS[p].active !== false).map(p => kittyBal(p)));
   assert(qs2.every(b => b === 15), 'reset overwrites: everyone back on £15, corrections cleared (' + qs2 + ')');
-  // the week finalised just before the kitty started: one tap puts its winnings in
-  await page.evaluate(() => { window._gw2 = GAMEWEEKS.gw2; GAMEWEEKS.gw2 = { ...GAMEWEEKS.gw2, finalized:true, payouts:{ tom:20, dave:20 } }; renderAll();
-    const d = document.querySelector('details[data-key=kitty]'); if (d) d.open = true; });
+  // the week finalised just before the kitty started: its winnings go in automatically
+  await page.evaluate(() => { window._gw2 = GAMEWEEKS.gw2; GAMEWEEKS.gw2 = { ...GAMEWEEKS.gw2, finalized:true, payouts:{ tom:20, dave:20 } }; renderAll(); });
   await page.waitForTimeout(150);
-  assert((await page.textContent('details[data-key=kitty]')).includes("GW 2 was finalised before the kitty started"), 'kitty offers to add the pre-kitty week\'s winnings');
-  await page.click('button:has-text("Add to their kitty")'); await page.waitForTimeout(200);
-  const kw = await page.evaluate(() => ({ tom: kittyBal('tom'), dave: kittyBal('dave'), sam: kittyBal('sam'), again: !!kittyCarryWeek() }));
-  assert(kw.tom === 35 && kw.dave === 35 && kw.sam === 15 && !kw.again, 'winners +£20 each, once (' + JSON.stringify(kw) + ')');
+  const kw = await page.evaluate(() => ({ tom: kittyBal('tom'), dave: kittyBal('dave'), sam: kittyBal('sam') }));
+  assert(kw.tom === 35 && kw.dave === 35 && kw.sam === 15, 'pre-kitty week winnings added automatically (' + JSON.stringify(kw) + ')');
+  // already added by hand? not counted twice
+  await page.evaluate(() => { KITTY.entries = [...KITTY.entries, { id:'wx', pid:'tom', amt:20, kind:'win', gw:2, note:'x', at:Date.now() }]; renderAll(); });
+  assert(await page.evaluate(() => kittyBal('tom')) === 35 && await page.evaluate(() => kittyBal('dave')) === 15, 'a hand-added win replaces the automatic one');
+  await page.evaluate(() => { KITTY.entries = KITTY.entries.filter(e => e.id !== 'wx'); });
   await page.evaluate(() => { GAMEWEEKS.gw2 = window._gw2; });
   await page.evaluate(() => { LMS = { enabled:false, buyIn:5, round:null, history:[] }; });
   await page.evaluate(() => { AVATARS = window._avK; KITTY = { enabled:false, startGw:null, topup:20, payLink:'', bank:{}, entries:[] }; KITTY_CLAIMS = {}; setTab('predict'); });
