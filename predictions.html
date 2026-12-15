@@ -2172,7 +2172,25 @@ function monkeySlide(gw){
 /* ---------- the kitty ---------- */
 const fmtSigned = n => (round2(n) < 0 ? "−" : "") + fmtMoney(Math.abs(n));
 function kittyOn(){ return !!KITTY.enabled && KITTY.startGw !== null && KITTY.startGw !== undefined; }
-const KITTY_KIND = { topup: "💸 Top-up", payout: "🏦 Cashed out", adjust: "✏️ Adjustment", start: "Opening balance" };
+const KITTY_KIND = { topup: "💸 Top-up", payout: "🏦 Cashed out", adjust: "✏️ Adjustment", start: "Opening balance", win: "🏆 Winnings" };
+// The week finalised just before the kitty started: its winnings aren't in
+// the kitty yet (the opening balances already allow for its stake).
+function kittyCarryWeek(){
+  if (!kittyOn()) return null;
+  const g = GAMEWEEKS["gw" + (+KITTY.startGw - 1)];
+  if (!g?.finalized || !g.payouts || !Object.keys(g.payouts).length) return null;
+  const gw = +KITTY.startGw - 1;
+  if ((KITTY.entries || []).some(e => e.kind === "win" && +e.gw === gw)) return null;
+  return { gw, payouts: g.payouts };
+}
+async function kittyAddWinnings(gw){
+  const c = kittyCarryWeek();
+  if (!c || c.gw !== gw) return;
+  const at = Date.now();
+  const add = Object.entries(c.payouts).filter(([, amt]) => +amt > 0)
+    .map(([pid, amt], i) => ({ id: "w" + at.toString(36) + i, pid, amt: round2(+amt), kind: "win", gw, note: `🏆 Won GW ${gw}`, at }));
+  await saveKitty({ entries: [...(KITTY.entries || []), ...add] });
+}
 // Every money movement for every player since the kitty started, worked out
 // from the stored top-ups/pay-outs plus finalised weeks and Last Man rounds.
 function kittyEvents(){
@@ -2394,6 +2412,9 @@ function kittyAdminHtml(roster){
   if (claims.length) html += claims.map(c => `<div class="kclaim">⏳ <b>${esc(PLAYERS[c.pid].name)}</b> says they've paid <b>${fmtMoney(c.amt)}</b>
       <span class="kcb"><button class="btn btn-sm btn-gold" onclick="kittyConfirm('${c.pid}', true)">✓ It's landed</button><button class="btn btn-sm" onclick="kittyConfirm('${c.pid}', false)">✗</button></span></div>`).join("");
   const h = kittyHeld();
+  const cw = kittyCarryWeek();
+  if (cw) html += `<div class="kclaim">🏆 <span>GW ${cw.gw} was finalised before the kitty started (it counts from GW ${KITTY.startGw}), so its winnings aren't in yet: <b>${Object.entries(cw.payouts).filter(([, a]) => +a > 0).map(([pid, a]) => `${esc((PLAYERS[pid]?.realName || PLAYERS[pid]?.name || pid).split(" ")[0])} ${fmtMoney(+a)}`).join(", ")}</b></span>
+      <span class="kcb"><button class="btn btn-sm btn-gold" onclick="kittyAddWinnings(${cw.gw})">Add to their kitty</button></span></div>`;
   html += `<div class="ktot"><span>Balances <b>${fmtSigned(h.bal)}</b></span>${h.lms ? `<span>+ Last Man pot <b>${fmtMoney(h.lms)}</b></span>` : ""}<span>= you should be holding <b style="color:var(--gold)">${fmtSigned(h.total)}</b></span></div>
     <div class="tbl-scroll"><table class="kitty-tbl"><tr><th>Player</th><th class="num">Balance</th><th></th></tr>
     ${roster.map(([pid, p]) => { const b = kittyBal(pid); return `<tr><td>${avatarImg(pid, "ava-sm")}${esc(p.name)}</td>
