@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-19T15:54:17Z",
+  "updated": "2026-12-19T15:54:54Z",
   "source": "fantasy.premierleague.com",
   "teams": {
     "1": {
@@ -199,6 +199,7 @@
     "245": "Dibling",
     "249": "Barry",
     "649": "Maitland-Niles",
+    "254": "Robinson",
     "256": "Tete",
     "261": "Iwobi",
     "264": "Bobb",
@@ -5185,7 +5186,19 @@
       "hs": 0,
       "as": 0,
       "min": 45,
-      "finished": false
+      "finished": false,
+      "stats": [
+        {
+          "k": "red_cards",
+          "h": [],
+          "a": [
+            {
+              "value": 1,
+              "element": 254
+            }
+          ]
+        }
+      ]
     },
     {
       "id": 158,
@@ -5203,7 +5216,7 @@
           "h": [
             {
               "value": 1,
-              "element": 155
+              "element": 411
             }
           ],
           "a": []
