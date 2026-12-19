@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-19T13:38:51Z",
+  "updated": "2026-12-19T13:39:28Z",
   "source": "fantasy.premierleague.com",
   "teams": {
     "1": {
@@ -276,6 +276,7 @@
     "454": "Elanga",
     "456": "J.Ramsey",
     "457": "J.Murphy",
+    "458": "Joelinton",
     "459": "L.Miley",
     "460": "Willock",
     "461": "Touré",
@@ -5112,8 +5113,8 @@
       "h": 4,
       "a": 17,
       "hs": 1,
-      "as": 1,
-      "min": 45,
+      "as": 2,
+      "min": 48,
       "finished": false,
       "stats": [
         {
@@ -5128,6 +5129,10 @@
             {
               "value": 1,
               "element": 453
+            },
+            {
+              "value": 1,
+              "element": 458
             }
           ]
         },
