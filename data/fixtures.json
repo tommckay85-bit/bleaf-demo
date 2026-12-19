@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-19T15:49:24Z",
+  "updated": "2026-12-19T15:50:01Z",
   "source": "fantasy.premierleague.com",
   "teams": {
     "1": {
@@ -133,6 +133,7 @@
     "70": "Kluivert",
     "77": "Adli",
     "79": "Evanilson",
+    "566": "Silva",
     "82": "Kelleher",
     "86": "Lewis-Potter",
     "87": "Ajer",
@@ -5158,10 +5159,22 @@
       "kickoff": "2026-12-19T15:00:00Z",
       "h": 3,
       "a": 7,
-      "hs": 0,
+      "hs": 1,
       "as": 0,
-      "min": 43,
-      "finished": false
+      "min": 45,
+      "finished": false,
+      "stats": [
+        {
+          "k": "goals_scored",
+          "h": [
+            {
+              "value": 1,
+              "element": 566
+            }
+          ],
+          "a": []
+        }
+      ]
     },
     {
       "id": 156,
@@ -5171,7 +5184,7 @@
       "a": 10,
       "hs": 0,
       "as": 0,
-      "min": 42,
+      "min": 45,
       "finished": false
     },
     {
@@ -5180,10 +5193,22 @@
       "kickoff": "2026-12-19T15:00:00Z",
       "h": 15,
       "a": 11,
-      "hs": 0,
+      "hs": 1,
       "as": 0,
-      "min": 41,
-      "finished": false
+      "min": 45,
+      "finished": false,
+      "stats": [
+        {
+          "k": "goals_scored",
+          "h": [
+            {
+              "value": 1,
+              "element": 155
+            }
+          ],
+          "a": []
+        }
+      ]
     },
     {
       "id": 157,
