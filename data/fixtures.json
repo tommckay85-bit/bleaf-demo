@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-19T13:03:57Z",
+  "updated": "2026-12-19T13:04:34Z",
   "source": "fantasy.premierleague.com",
   "teams": {
     "1": {
@@ -133,6 +133,7 @@
     "70": "Kluivert",
     "77": "Adli",
     "79": "Evanilson",
+    "82": "Kelleher",
     "86": "Lewis-Potter",
     "87": "Ajer",
     "88": "Kayode",
@@ -5112,7 +5113,7 @@
       "a": 17,
       "hs": 1,
       "as": 0,
-      "min": 28,
+      "min": 33,
       "finished": false,
       "stats": [
         {
@@ -5121,6 +5122,16 @@
             {
               "value": 1,
               "element": 95
+            }
+          ],
+          "a": []
+        },
+        {
+          "k": "red_cards",
+          "h": [
+            {
+              "value": 1,
+              "element": 82
             }
           ],
           "a": []
