@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-19T13:09:28Z",
+  "updated": "2026-12-19T13:10:05Z",
   "source": "fantasy.premierleague.com",
   "teams": {
     "1": {
@@ -5112,8 +5112,8 @@
       "h": 4,
       "a": 17,
       "hs": 1,
-      "as": 0,
-      "min": 33,
+      "as": 1,
+      "min": 38,
       "finished": false,
       "stats": [
         {
@@ -5124,7 +5124,12 @@
               "element": 95
             }
           ],
-          "a": []
+          "a": [
+            {
+              "value": 1,
+              "element": 453
+            }
+          ]
         },
         {
           "k": "red_cards",
