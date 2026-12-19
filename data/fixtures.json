@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-19T16:54:17Z",
+  "updated": "2026-12-19T16:54:54Z",
   "source": "fantasy.premierleague.com",
   "teams": {
     "1": {
@@ -221,6 +221,7 @@
     "586": "Mendy",
     "589": "Gourna-Douath",
     "617": "Cho",
+    "632": "Ansah",
     "642": "Thomas",
     "304": "O'Shea",
     "305": "Davis",
@@ -240,6 +241,7 @@
     "336": "Okafor",
     "337": "Aaronson",
     "339": "Longstaff",
+    "343": "James",
     "346": "Calvert-Lewin",
     "357": "Frimpong",
     "366": "Wirtz",
@@ -5164,7 +5166,7 @@
       "hs": 1,
       "as": 1,
       "min": 90,
-      "finished": false,
+      "finished": true,
       "stats": [
         {
           "k": "goals_scored",
@@ -5189,14 +5191,18 @@
       "kickoff": "2026-12-19T15:00:00Z",
       "h": 13,
       "a": 10,
-      "hs": 1,
+      "hs": 2,
       "as": 0,
-      "min": 86,
+      "min": 90,
       "finished": false,
       "stats": [
         {
           "k": "goals_scored",
           "h": [
+            {
+              "value": 1,
+              "element": 343
+            },
             {
               "value": 1,
               "element": 346
@@ -5243,8 +5249,8 @@
       "h": 15,
       "a": 11,
       "hs": 2,
-      "as": 0,
-      "min": 86,
+      "as": 1,
+      "min": 90,
       "finished": false,
       "stats": [
         {
@@ -5255,7 +5261,12 @@
               "element": 411
             }
           ],
-          "a": []
+          "a": [
+            {
+              "value": 1,
+              "element": 632
+            }
+          ]
         }
       ]
     },
