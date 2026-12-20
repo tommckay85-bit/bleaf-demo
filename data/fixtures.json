@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-20T15:39:51Z",
+  "updated": "2026-12-20T15:40:39Z",
   "source": "fantasy.premierleague.com",
   "teams": {
     "1": {
@@ -197,6 +197,7 @@
     "232": "O'Brien",
     "236": "Dewsbury-Hall",
     "242": "George",
+    "244": "Armstrong",
     "245": "Dibling",
     "249": "Barry",
     "649": "Maitland-Niles",
@@ -5308,7 +5309,7 @@
       "a": 12,
       "hs": 3,
       "as": 0,
-      "min": 74,
+      "min": 79,
       "finished": false,
       "stats": [
         {
@@ -5335,7 +5336,7 @@
       "a": 9,
       "hs": 2,
       "as": 0,
-      "min": 69,
+      "min": 74,
       "finished": false,
       "stats": [
         {
@@ -5350,7 +5351,12 @@
               "element": 483
             }
           ],
-          "a": []
+          "a": [
+            {
+              "value": 1,
+              "element": 244
+            }
+          ]
         }
       ]
     },
@@ -5362,7 +5368,7 @@
       "a": 8,
       "hs": 1,
       "as": 2,
-      "min": 72,
+      "min": 78,
       "finished": false,
       "stats": [
         {
