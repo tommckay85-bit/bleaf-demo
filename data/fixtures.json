@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-20T15:20:26Z",
+  "updated": "2026-12-20T15:21:03Z",
   "source": "fantasy.premierleague.com",
   "teams": {
     "1": {
@@ -312,6 +312,7 @@
     "526": "Solanke",
     "601": "Williams-Barnett",
     "501": "Danso",
+    "533": "Mukiele",
     "534": "Hume",
     "535": "Alderete",
     "536": "Reinildo",
@@ -5305,16 +5306,16 @@
       "kickoff": "2026-12-20T14:00:00Z",
       "h": 5,
       "a": 12,
-      "hs": 1,
+      "hs": 2,
       "as": 0,
-      "min": 54,
+      "min": 59,
       "finished": false,
       "stats": [
         {
           "k": "goals_scored",
           "h": [
             {
-              "value": 1,
+              "value": 2,
               "element": 127
             }
           ],
@@ -5330,7 +5331,7 @@
       "a": 9,
       "hs": 1,
       "as": 0,
-      "min": 50,
+      "min": 55,
       "finished": false,
       "stats": [
         {
@@ -5351,14 +5352,19 @@
       "kickoff": "2026-12-20T14:00:00Z",
       "h": 20,
       "a": 8,
-      "hs": 0,
+      "hs": 1,
       "as": 2,
-      "min": 54,
+      "min": 58,
       "finished": false,
       "stats": [
         {
           "k": "goals_scored",
-          "h": [],
+          "h": [
+            {
+              "value": 1,
+              "element": 533
+            }
+          ],
           "a": [
             {
               "value": 2,
