@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-20T16:40:05Z",
+  "updated": "2026-12-20T16:40:41Z",
   "source": "fantasy.premierleague.com",
   "teams": {
     "1": {
@@ -115,6 +115,7 @@
     "26": "Havertz",
     "31": "Konsa",
     "452": "Bruno G.",
+    "557": "Tzolis",
     "37": "Lindelöf",
     "41": "Buendía",
     "45": "McGinn",
@@ -5403,10 +5404,22 @@
       "kickoff": "2026-12-20T16:30:00Z",
       "h": 1,
       "a": 16,
-      "hs": 0,
+      "hs": 1,
       "as": 0,
-      "min": 1,
-      "finished": false
+      "min": 8,
+      "finished": false,
+      "stats": [
+        {
+          "k": "goals_scored",
+          "h": [
+            {
+              "value": 1,
+              "element": 557
+            }
+          ],
+          "a": []
+        }
+      ]
     },
     {
       "id": 155,
