@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-20T15:44:54Z",
+  "updated": "2026-12-20T15:45:31Z",
   "source": "fantasy.premierleague.com",
   "teams": {
     "1": {
@@ -149,6 +149,7 @@
     "115": "De Cuyper",
     "116": "Dunk",
     "119": "Costinha",
+    "122": "Minteh",
     "123": "Hinshelwood",
     "124": "Groß",
     "127": "Gomez",
@@ -5307,9 +5308,9 @@
       "kickoff": "2026-12-20T14:00:00Z",
       "h": 5,
       "a": 12,
-      "hs": 3,
+      "hs": 4,
       "as": 0,
-      "min": 79,
+      "min": 85,
       "finished": false,
       "stats": [
         {
@@ -5318,6 +5319,10 @@
             {
               "value": 2,
               "element": 127
+            },
+            {
+              "value": 1,
+              "element": 122
             },
             {
               "value": 1,
@@ -5335,8 +5340,8 @@
       "h": 18,
       "a": 9,
       "hs": 2,
-      "as": 0,
-      "min": 74,
+      "as": 1,
+      "min": 78,
       "finished": false,
       "stats": [
         {
@@ -5368,7 +5373,7 @@
       "a": 8,
       "hs": 1,
       "as": 2,
-      "min": 78,
+      "min": 84,
       "finished": false,
       "stats": [
         {
