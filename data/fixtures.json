@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-20T14:19:41Z",
+  "updated": "2026-12-20T14:20:17Z",
   "source": "fantasy.premierleague.com",
   "teams": {
     "1": {
@@ -192,6 +192,7 @@
     "241": "McNeil",
     "588": "Khalaili",
     "643": "Chilwell",
+    "647": "Osorio",
     "229": "Tarkowski",
     "232": "O'Brien",
     "236": "Dewsbury-Hall",
@@ -5306,7 +5307,7 @@
       "a": 12,
       "hs": 0,
       "as": 0,
-      "min": 13,
+      "min": 17,
       "finished": false
     },
     {
@@ -5315,10 +5316,22 @@
       "kickoff": "2026-12-20T14:00:00Z",
       "h": 18,
       "a": 9,
-      "hs": 0,
+      "hs": 1,
       "as": 0,
-      "min": 14,
-      "finished": false
+      "min": 18,
+      "finished": false,
+      "stats": [
+        {
+          "k": "goals_scored",
+          "h": [
+            {
+              "value": 1,
+              "element": 483
+            }
+          ],
+          "a": []
+        }
+      ]
     },
     {
       "id": 160,
@@ -5327,9 +5340,21 @@
       "h": 20,
       "a": 8,
       "hs": 0,
-      "as": 0,
-      "min": 13,
-      "finished": false
+      "as": 1,
+      "min": 18,
+      "finished": false,
+      "stats": [
+        {
+          "k": "goals_scored",
+          "h": [],
+          "a": [
+            {
+              "value": 1,
+              "element": 647
+            }
+          ]
+        }
+      ]
     },
     {
       "id": 151,
