@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-20T17:04:55Z",
+  "updated": "2026-12-20T17:05:31Z",
   "source": "fantasy.premierleague.com",
   "teams": {
     "1": {
@@ -108,6 +108,7 @@
     "4": "Gabriel",
     "5": "J.Timber",
     "8": "Calafiori",
+    "9": "Hincapie",
     "12": "Saka",
     "14": "Eze",
     "15": "Ødegaard",
@@ -5404,14 +5405,18 @@
       "kickoff": "2026-12-20T16:30:00Z",
       "h": 1,
       "a": 16,
-      "hs": 1,
+      "hs": 2,
       "as": 0,
-      "min": 29,
+      "min": 33,
       "finished": false,
       "stats": [
         {
           "k": "goals_scored",
           "h": [
+            {
+              "value": 1,
+              "element": 9
+            },
             {
               "value": 1,
               "element": 557
