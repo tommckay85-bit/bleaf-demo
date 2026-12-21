@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-21T15:49:14Z",
+  "updated": "2026-12-21T23:30:13Z",
   "source": "fantasy.premierleague.com",
   "teams": {
     "1": {
@@ -5441,10 +5441,32 @@
       "kickoff": "2026-12-21T20:00:00Z",
       "h": 6,
       "a": 2,
-      "hs": null,
-      "as": null,
-      "min": 0,
-      "finished": false
+      "hs": 0,
+      "as": 2,
+      "min": 90,
+      "finished": true,
+      "stats": [
+        {
+          "k": "goals_scored",
+          "h": [],
+          "a": [
+            {
+              "value": 2,
+              "element": 52
+            }
+          ]
+        },
+        {
+          "k": "red_cards",
+          "h": [],
+          "a": [
+            {
+              "value": 1,
+              "element": 54
+            }
+          ]
+        }
+      ]
     },
     {
       "id": 161,
