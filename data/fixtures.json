@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-26T15:50:46Z",
+  "updated": "2026-12-26T15:51:23Z",
   "source": "fantasy.premierleague.com",
   "teams": {
     "1": {
@@ -5510,7 +5510,7 @@
       "a": 20,
       "hs": 0,
       "as": 1,
-      "min": 43,
+      "min": 45,
       "finished": false,
       "stats": [
         {
@@ -5533,7 +5533,7 @@
       "a": 5,
       "hs": 0,
       "as": 1,
-      "min": 44,
+      "min": 45,
       "finished": false,
       "stats": [
         {
@@ -5556,7 +5556,7 @@
       "a": 4,
       "hs": 0,
       "as": 0,
-      "min": 44,
+      "min": 45,
       "finished": false
     },
     {
@@ -5567,7 +5567,7 @@
       "a": 3,
       "hs": 1,
       "as": 0,
-      "min": 43,
+      "min": 45,
       "finished": false,
       "stats": [
         {
