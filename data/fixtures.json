@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-26T02:26:06Z",
+  "updated": "2026-12-26T13:28:11Z",
   "source": "fantasy.premierleague.com",
   "teams": {
     "1": {
@@ -247,6 +247,7 @@
     "337": "Aaronson",
     "339": "Longstaff",
     "343": "James",
+    "344": "Gruev",
     "346": "Calvert-Lewin",
     "357": "Frimpong",
     "366": "Wirtz",
@@ -5474,10 +5475,32 @@
       "kickoff": "2026-12-26T12:30:00Z",
       "h": 2,
       "a": 13,
-      "hs": null,
-      "as": null,
-      "min": 0,
-      "finished": false
+      "hs": 2,
+      "as": 0,
+      "min": 45,
+      "finished": false,
+      "stats": [
+        {
+          "k": "goals_scored",
+          "h": [
+            {
+              "value": 1,
+              "element": 166
+            }
+          ],
+          "a": []
+        },
+        {
+          "k": "own_goals",
+          "h": [],
+          "a": [
+            {
+              "value": 1,
+              "element": 344
+            }
+          ]
+        }
+      ]
     },
     {
       "id": 164,
