@@ -1840,9 +1840,28 @@ function watchPreds(gw){
 // Out for a week: on that week's out list, or sitting out from an earlier
 // week (sticky — stays out until the admin brings them back in).
 function isOut(gw, pid){
-  if ((GAMEWEEKS["gw"+gw]?.out || []).includes(pid)) return true;
+  const g = GAMEWEEKS["gw"+gw];
+  if ((g?.in || []).includes(pid)) return false; // admin let them in anyway
+  if ((g?.out || []).includes(pid)) return true;
+  if (joinedAfter(gw, pid)) return true; // added after this week kicked off: not in it
   const from = PLAYERS[pid]?.outFrom;
   return from !== undefined && from !== null && gw >= from;
+}
+// When a player was added (their createdAt), as ms — or null if unknown.
+function joinedAt(pid){
+  const c = PLAYERS[pid]?.createdAt;
+  if (!c) return null;
+  if (typeof c.toMillis === "function") return c.toMillis();
+  if (typeof c.seconds === "number") return c.seconds * 1000;
+  if (typeof c === "number") return c;
+  const t = Date.parse(c);
+  return Number.isFinite(t) ? t : null;
+}
+// A player added after a week's first kick-off isn't in that week: no
+// picks, no Monkey, not in the table or the pot, no stake from their kitty.
+function joinedAfter(gw, pid){
+  const j = joinedAt(pid), d = gwDeadline(gw);
+  return j !== null && !!d && d.getTime() < j;
 }
 function scoreWeek(gw, opts){
   const fx = gwFixtures(gw), preds = PREDS[gw] || {};
@@ -2207,6 +2226,15 @@ function kittyEvents(){
   const pre = GAMEWEEKS["gw" + (s - 1)];
   if (pre?.finalized && pre.payouts && !(KITTY.entries || []).some(e => e.kind === "win" && +e.gw === s - 1))
     for (const [pid, amt] of Object.entries(pre.payouts)) add(pid, { amt: +amt || 0, label: `🏆 Won GW ${s - 1}`, kind: "win", t: tOf(s - 1) + 2 });
+  // The stake comes off as soon as a week kicks off (everyone playing it);
+  // finalising then just adds the winnings. (A week finalised already uses
+  // the table and stake it was finalised with.)
+  for (const gw of allGws()){
+    if (gw < s || GAMEWEEKS["gw" + gw]?.finalized || !gwLocked(gw)) continue;
+    const stake = +gwStake(gw) || 0;
+    for (const [pid, p] of Object.entries(PLAYERS))
+      if (p.active !== false && !isOut(gw, pid)) add(pid, { amt: -stake, label: `GW ${gw}`, kind: "stake", t: tOf(gw) + 1 });
+  }
   for (const [id, g] of Object.entries(GAMEWEEKS)){
     const gw = +id.replace("gw", "");
     if (!g.finalized || gw < s || !Array.isArray(g.table)) continue;
@@ -2251,7 +2279,12 @@ function kittyHeld(){
   const bal = round2(Object.entries(b).filter(([pid]) => PLAYERS[pid]).reduce((a, [, v]) => a + v, 0));
   const st = LMS.round ? lmsState() : null;
   const lmsLive = LMS.round && LMS.round.startGw >= +KITTY.startGw && !(st && st.winners && !st.wipeout) ? lmsPot() : 0;
-  return { bal, lms: round2(lmsLive), total: round2(bal + lmsLive) };
+  // this week's pot: stakes already taken, winnings not paid out yet
+  let wk = 0;
+  if (kittyOn()) for (const gw of allGws())
+    if (gw >= +KITTY.startGw && !GAMEWEEKS["gw" + gw]?.finalized && gwLocked(gw))
+      wk += (+gwStake(gw) || 0) * Object.entries(PLAYERS).filter(([pid, p]) => p.active !== false && !isOut(gw, pid)).length;
+  return { bal, lms: round2(lmsLive), week: round2(wk), total: round2(bal + lmsLive + wk) };
 }
 function kittyStatus(bal){
   const stake = CONFIG.stake || 0;
@@ -2394,7 +2427,7 @@ function kittyAdminHtml(roster){
   const B = KITTY.bank || {};
   let html = `<div class="panel"><h2>💰 Kitty</h2>
     ${kittyOn() ? `<details class="kset"><summary>⚙️ Kitty settings &amp; bank details</summary>` : ""}
-    <p class="faint" style="margin-bottom:8px">Everyone pays in up front. Each finalised week takes the stake off, each Last Man round takes the buy-in off, and winnings go straight back on. People can go into the red and keep playing — they get an IOU stamp on their head and a line in the nag. You only record money in and out.</p>
+    <p class="faint" style="margin-bottom:8px">Everyone pays in up front. Each week takes the stake off at its first kick-off, each Last Man round takes the buy-in off, and winnings go straight back on. People can go into the red and keep playing — they get an IOU stamp on their head and a line in the nag. You only record money in and out.</p>
     <div class="cfgrow">
       <label class="lmstoggle"><input type="checkbox" id="k-on" ${KITTY.enabled ? "checked" : ""}> Kitty on</label>
       <div class="field"><label>Counts from GW</label><select id="k-start">${gws.map(g => `<option value="${g}" ${g === defStart ? "selected" : ""}>GW ${g}</option>`).join("")}</select></div>
@@ -2421,7 +2454,7 @@ function kittyAdminHtml(roster){
   const cw = null; // (pre-kitty winnings now go in automatically)
   if (cw) html += `<div class="kclaim">🏆 <span>GW ${cw.gw} was finalised before the kitty started (it counts from GW ${KITTY.startGw}), so its winnings aren't in yet: <b>${Object.entries(cw.payouts).filter(([, a]) => +a > 0).map(([pid, a]) => `${esc((PLAYERS[pid]?.realName || PLAYERS[pid]?.name || pid).split(" ")[0])} ${fmtMoney(+a)}`).join(", ")}</b></span>
       <span class="kcb"><button class="btn btn-sm btn-gold" onclick="kittyAddWinnings(${cw.gw})">Add to their kitty</button></span></div>`;
-  html += `<div class="ktot"><span>Balances <b>${fmtSigned(h.bal)}</b></span>${h.lms ? `<span>+ Last Man pot <b>${fmtMoney(h.lms)}</b></span>` : ""}<span>= you should be holding <b style="color:var(--gold)">${fmtSigned(h.total)}</b></span></div>
+  html += `<div class="ktot"><span>Balances <b>${fmtSigned(h.bal)}</b></span>${h.week ? `<span>+ this week's pot <b>${fmtMoney(h.week)}</b></span>` : ""}${h.lms ? `<span>+ Last Man pot <b>${fmtMoney(h.lms)}</b></span>` : ""}<span>= you should be holding <b style="color:var(--gold)">${fmtSigned(h.total)}</b></span></div>
     <div class="tbl-scroll"><table class="kitty-tbl"><tr><th>Player</th><th class="num">Balance</th><th></th></tr>
     ${roster.map(([pid, p]) => { const b = kittyBal(pid); return `<tr><td>${avatarImg(pid, "ava-sm")}${esc(p.name)}</td>
       <td class="num"><b class="${b < 0 ? "kminus" : b > 0 ? "kplus" : ""}">${fmtSigned(b)}</b></td>
@@ -5631,6 +5664,10 @@ async function toggleOut(gw, pid){
   const writes = [];
   const setOut = (g, list) => writes.push(DB.collection("gameweeks").doc("gw"+g).set({ out: list }, { merge:true }));
   if (isOut(gw, pid)){
+    if (joinedAfter(gw, pid)){
+      const cur = GAMEWEEKS["gw"+gw]?.in || [];
+      if (!cur.includes(pid)) writes.push(DB.collection("gameweeks").doc("gw"+gw).set({ in: [...cur, pid] }, { merge:true }));
+    }
     if (from !== undefined && from !== null && gw >= from){
       for (const g of allGws()) if (g >= from && g < gw){
         const cur = GAMEWEEKS["gw"+g]?.out || [];
@@ -5643,7 +5680,9 @@ async function toggleOut(gw, pid){
       if (cur.includes(pid)) setOut(g, cur.filter(x => x !== pid));
     }
   } else {
-    writes.push(DB.collection("players").doc(pid).set({ outFrom: gw }, { merge:true }));
+    const ins = GAMEWEEKS["gw"+gw]?.in || [];
+    if (ins.includes(pid)) writes.push(DB.collection("gameweeks").doc("gw"+gw).set({ in: ins.filter(x => x !== pid) }, { merge:true }));
+    if (!joinedAfter(gw, pid)) writes.push(DB.collection("players").doc(pid).set({ outFrom: gw }, { merge:true }));
   }
   await Promise.all(writes);
 }

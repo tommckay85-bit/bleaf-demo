@@ -594,8 +594,20 @@ run(`KITTY = { enabled:true, startGw:2, topup:20, payLink:'', bank:{}, entries:[
 LMS = { enabled:true, buyIn:5, round:null, history:[{ no:1, startGw:2, endGw:3, buyIn:5, pids:['tom','sam','gaz'], pot:15, rolled:false, settled:false, winners:[{pid:'sam'}] }] };
 GAMEWEEKS = {};`);
 kb = runJ('kittyBalances()');
-assert.deepStrictEqual([kb.tom, kb.sam, kb.gaz], [0, 15, 0], 'prepaid round: no buy-ins taken, winnings still paid in');
+assert.deepStrictEqual([kb.tom, kb.sam, kb.gaz], [-10, 5, -10], 'prepaid round: no buy-ins taken, winnings still paid in (GW2 & GW3 have kicked off: £5 each already gone)');
 run(`LMS = { enabled:false, buyIn:5, round:null, history:[] }; KITTY = { enabled:false, startGw:null, topup:20, payLink:'', bank:{}, entries:[], lmsPaid:[] }`);
+// the stake comes off at the first kick-off, not when the week's finalised
+run(`PLAYERS = { tom:{ name:'Tom', active:true }, sam:{ name:'Sam', active:true } }; CONFIG.stake = 5; GAMEWEEKS = { gw3: { out:['sam'] } };
+KITTY = { enabled:true, startGw:3, topup:20, payLink:'', bank:{}, entries:[ { id:'s1', pid:'tom', amt:15, kind:'start', at:1 }, { id:'s2', pid:'sam', amt:15, kind:'start', at:1 } ], lmsPaid:[] };
+FEED.fixtures.filter(f => f.gw === 3).forEach(f => { f._koK = f.kickoff; f.kickoff = new Date(Date.now() + 86400e3).toISOString(); });`);
+assert.deepStrictEqual(runJ(`[kittyBal('tom'), kittyBal('sam')]`), [15, 15], 'before kick-off: nothing taken');
+run(`FEED.fixtures.filter(f => f.gw === 3).forEach(f => { f.kickoff = new Date(Date.now() - 3600e3).toISOString(); })`);
+assert.deepStrictEqual(runJ(`[kittyBal('tom'), kittyBal('sam')]`), [10, 15], 'kicked off: £5 off everyone playing (sam is out)');
+assert.strictEqual(runJ('kittyHeld()').week, 5, "the week's pot counts towards what you're holding");
+run(`GAMEWEEKS.gw3 = { finalized:true, stakeUsed:5, pot:5, payouts:{ tom:5 }, table:[{ pid:'tom', name:'Tom', pts:10, rank:1 }] }`);
+assert.deepStrictEqual(runJ(`[kittyBal('tom'), kittyBal('sam')]`), [15, 15], 'finalised: stake taken once, winnings added');
+assert.strictEqual(runJ('kittyHeld()').week, 0);
+run(`FEED.fixtures.filter(f => f.gw === 3).forEach(f => { f.kickoff = f._koK; delete f._koK; }); GAMEWEEKS = {}; KITTY = { enabled:false, startGw:null, topup:20, payLink:'', bank:{}, entries:[], lmsPaid:[] }`);
 console.log('KITTY TESTS PASSED');
 
 // --- costumes, nicknames and the Monkey as a ghost player ---
@@ -743,6 +755,16 @@ assert.strictEqual(run(`isOut(1, 'sam')`), false, 'sitting out starts from its w
 assert.strictEqual(run(`isOut(2, 'sam') && isOut(3, 'sam')`), true, 'and sticks for every later week');
 assert.strictEqual(run(`isOut(2, 'dave') && !isOut(3, 'dave')`), true, 'a one-week out list still works');
 assert.deepStrictEqual(runJ('scoreWeek(3).map(r => r.pid).sort()'), ['dave','tom'], 'sticky-out player left out of the week');
+// added after a week kicked off: not in that week (no picks, no Monkey, not in the pot)
+run(`GAMEWEEKS = {}; PLAYERS = { tom:{ name:'Tom', active:true }, ydc:{ name:'YDC', active:true, createdAt:{ seconds: Math.floor(Date.parse(gwFixtures(3)[0].kickoff) / 1000) + 3600 } } }`);
+assert.strictEqual(run(`isOut(3, 'ydc')`), true, 'joined an hour after GW3 kicked off: out of GW3');
+assert.strictEqual(run(`isOut(2, 'ydc')`), true, '...and earlier weeks');
+assert.deepStrictEqual(runJ('scoreWeek(3).map(r => r.pid)'), ['tom'], 'not in the table or the pot');
+run(`FEED.fixtures.push({ id:950, gw:9, kickoff:new Date(Date.now() + 9e9).toISOString(), h:1, a:2, hs:null, as:null, finished:false })`);
+assert.strictEqual(run(`isOut(9, 'ydc')`), false, 'in from the next week');
+run(`GAMEWEEKS.gw3 = { in:['ydc'] }`);
+assert.strictEqual(run(`isOut(3, 'ydc')`), false, 'admin can let them in anyway');
+run(`GAMEWEEKS = {}; FEED.fixtures = FEED.fixtures.filter(f => f.id !== 950)`);
 console.log('STICKY-OUT TESTS PASSED');
 
 // --- the Monkey: no pick by kick-off and it picks for you ---
