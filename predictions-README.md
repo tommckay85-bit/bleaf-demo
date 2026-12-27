@@ -262,9 +262,10 @@ Hit **📋 Copy** next to a player for a ready-made WhatsApp invite (link + code
 
 Everyone pays in up front (e.g. £20 = 4 weeks). The app keeps a balance per player:
 
-- **Comes off:** the stake for every finalised week they played (from the "Counts from GW"
-  week on), and the Last Man buy-in for every round they're ticked into.
-- **Goes on:** weekly winnings and Last Man winnings — they stay in the kitty.
+- **Comes off:** the stake for every week they're playing, as soon as it kicks off (from the
+  "Counts from GW" week on), and the Last Man buy-in for every round they're ticked into.
+- **Goes on:** weekly winnings (when you finalise the week) and Last Man winnings — they stay
+  in the kitty. "You should be holding" adds the pot of a week that's under way.
 - **You record:** top-ups (**+£20**, or confirm a player's "✅ I've paid"), cash-outs
   (**Paid out**) and corrections (**Set…** — use it once at the start to enter what everyone
   has left).

@@ -594,8 +594,20 @@ run(`KITTY = { enabled:true, startGw:2, topup:20, payLink:'', bank:{}, entries:[
 LMS = { enabled:true, buyIn:5, round:null, history:[{ no:1, startGw:2, endGw:3, buyIn:5, pids:['tom','sam','gaz'], pot:15, rolled:false, settled:false, winners:[{pid:'sam'}] }] };
 GAMEWEEKS = {};`);
 kb = runJ('kittyBalances()');
-assert.deepStrictEqual([kb.tom, kb.sam, kb.gaz], [0, 15, 0], 'prepaid round: no buy-ins taken, winnings still paid in');
+assert.deepStrictEqual([kb.tom, kb.sam, kb.gaz], [-10, 5, -10], 'prepaid round: no buy-ins taken, winnings still paid in (GW2 & GW3 have kicked off: £5 each already gone)');
 run(`LMS = { enabled:false, buyIn:5, round:null, history:[] }; KITTY = { enabled:false, startGw:null, topup:20, payLink:'', bank:{}, entries:[], lmsPaid:[] }`);
+// the stake comes off at the first kick-off, not when the week's finalised
+run(`PLAYERS = { tom:{ name:'Tom', active:true }, sam:{ name:'Sam', active:true } }; CONFIG.stake = 5; GAMEWEEKS = { gw3: { out:['sam'] } };
+KITTY = { enabled:true, startGw:3, topup:20, payLink:'', bank:{}, entries:[ { id:'s1', pid:'tom', amt:15, kind:'start', at:1 }, { id:'s2', pid:'sam', amt:15, kind:'start', at:1 } ], lmsPaid:[] };
+FEED.fixtures.filter(f => f.gw === 3).forEach(f => { f._koK = f.kickoff; f.kickoff = new Date(Date.now() + 86400e3).toISOString(); });`);
+assert.deepStrictEqual(runJ(`[kittyBal('tom'), kittyBal('sam')]`), [15, 15], 'before kick-off: nothing taken');
+run(`FEED.fixtures.filter(f => f.gw === 3).forEach(f => { f.kickoff = new Date(Date.now() - 3600e3).toISOString(); })`);
+assert.deepStrictEqual(runJ(`[kittyBal('tom'), kittyBal('sam')]`), [10, 15], 'kicked off: £5 off everyone playing (sam is out)');
+assert.strictEqual(runJ('kittyHeld()').week, 5, "the week's pot counts towards what you're holding");
+run(`GAMEWEEKS.gw3 = { finalized:true, stakeUsed:5, pot:5, payouts:{ tom:5 }, table:[{ pid:'tom', name:'Tom', pts:10, rank:1 }] }`);
+assert.deepStrictEqual(runJ(`[kittyBal('tom'), kittyBal('sam')]`), [15, 15], 'finalised: stake taken once, winnings added');
+assert.strictEqual(runJ('kittyHeld()').week, 0);
+run(`FEED.fixtures.filter(f => f.gw === 3).forEach(f => { f.kickoff = f._koK; delete f._koK; }); GAMEWEEKS = {}; KITTY = { enabled:false, startGw:null, topup:20, payLink:'', bank:{}, entries:[], lmsPaid:[] }`);
 console.log('KITTY TESTS PASSED');
 
 // --- costumes, nicknames and the Monkey as a ghost player ---
