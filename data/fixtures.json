@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-27T20:40:51Z",
+  "updated": "2026-12-27T20:41:27Z",
   "source": "fantasy.premierleague.com",
   "teams": {
     "1": {
@@ -5719,14 +5719,19 @@
       "kickoff": "2026-12-27T19:00:00Z",
       "h": 8,
       "a": 1,
-      "hs": 0,
+      "hs": 1,
       "as": 1,
-      "min": 76,
+      "min": 82,
       "finished": false,
       "stats": [
         {
           "k": "goals_scored",
-          "h": [],
+          "h": [
+            {
+              "value": 1,
+              "element": 153
+            }
+          ],
           "a": [
             {
               "value": 1,
