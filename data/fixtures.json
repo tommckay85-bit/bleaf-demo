@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-27T17:40:05Z",
+  "updated": "2026-12-27T17:40:41Z",
   "source": "fantasy.premierleague.com",
   "teams": {
     "1": {
@@ -280,6 +280,7 @@
     "426": "B.Fernandes",
     "427": "Mbeumo",
     "428": "Cunha",
+    "429": "Rashford",
     "439": "Šeško",
     "440": "Zirkzee",
     "445": "Thiaw",
@@ -5691,10 +5692,26 @@
       "kickoff": "2026-12-27T16:30:00Z",
       "h": 16,
       "a": 18,
-      "hs": 0,
+      "hs": 1,
       "as": 0,
-      "min": 45,
-      "finished": false
+      "min": 50,
+      "finished": false,
+      "stats": [
+        {
+          "k": "goals_scored",
+          "h": [
+            {
+              "value": 1,
+              "element": 43
+            },
+            {
+              "value": 1,
+              "element": 429
+            }
+          ],
+          "a": []
+        }
+      ]
     },
     {
       "id": 163,
