@@ -1840,9 +1840,28 @@ function watchPreds(gw){
 // Out for a week: on that week's out list, or sitting out from an earlier
 // week (sticky — stays out until the admin brings them back in).
 function isOut(gw, pid){
-  if ((GAMEWEEKS["gw"+gw]?.out || []).includes(pid)) return true;
+  const g = GAMEWEEKS["gw"+gw];
+  if ((g?.in || []).includes(pid)) return false; // admin let them in anyway
+  if ((g?.out || []).includes(pid)) return true;
+  if (joinedAfter(gw, pid)) return true; // added after this week kicked off: not in it
   const from = PLAYERS[pid]?.outFrom;
   return from !== undefined && from !== null && gw >= from;
+}
+// When a player was added (their createdAt), as ms — or null if unknown.
+function joinedAt(pid){
+  const c = PLAYERS[pid]?.createdAt;
+  if (!c) return null;
+  if (typeof c.toMillis === "function") return c.toMillis();
+  if (typeof c.seconds === "number") return c.seconds * 1000;
+  if (typeof c === "number") return c;
+  const t = Date.parse(c);
+  return Number.isFinite(t) ? t : null;
+}
+// A player added after a week's first kick-off isn't in that week: no
+// picks, no Monkey, not in the table or the pot, no stake from their kitty.
+function joinedAfter(gw, pid){
+  const j = joinedAt(pid), d = gwDeadline(gw);
+  return j !== null && !!d && d.getTime() < j;
 }
 function scoreWeek(gw, opts){
   const fx = gwFixtures(gw), preds = PREDS[gw] || {};
@@ -5645,6 +5664,10 @@ async function toggleOut(gw, pid){
   const writes = [];
   const setOut = (g, list) => writes.push(DB.collection("gameweeks").doc("gw"+g).set({ out: list }, { merge:true }));
   if (isOut(gw, pid)){
+    if (joinedAfter(gw, pid)){
+      const cur = GAMEWEEKS["gw"+gw]?.in || [];
+      if (!cur.includes(pid)) writes.push(DB.collection("gameweeks").doc("gw"+gw).set({ in: [...cur, pid] }, { merge:true }));
+    }
     if (from !== undefined && from !== null && gw >= from){
       for (const g of allGws()) if (g >= from && g < gw){
         const cur = GAMEWEEKS["gw"+g]?.out || [];
@@ -5657,7 +5680,9 @@ async function toggleOut(gw, pid){
       if (cur.includes(pid)) setOut(g, cur.filter(x => x !== pid));
     }
   } else {
-    writes.push(DB.collection("players").doc(pid).set({ outFrom: gw }, { merge:true }));
+    const ins = GAMEWEEKS["gw"+gw]?.in || [];
+    if (ins.includes(pid)) writes.push(DB.collection("gameweeks").doc("gw"+gw).set({ in: ins.filter(x => x !== pid) }, { merge:true }));
+    if (!joinedAfter(gw, pid)) writes.push(DB.collection("players").doc(pid).set({ outFrom: gw }, { merge:true }));
   }
   await Promise.all(writes);
 }

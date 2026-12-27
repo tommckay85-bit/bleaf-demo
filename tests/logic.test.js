@@ -755,6 +755,16 @@ assert.strictEqual(run(`isOut(1, 'sam')`), false, 'sitting out starts from its w
 assert.strictEqual(run(`isOut(2, 'sam') && isOut(3, 'sam')`), true, 'and sticks for every later week');
 assert.strictEqual(run(`isOut(2, 'dave') && !isOut(3, 'dave')`), true, 'a one-week out list still works');
 assert.deepStrictEqual(runJ('scoreWeek(3).map(r => r.pid).sort()'), ['dave','tom'], 'sticky-out player left out of the week');
+// added after a week kicked off: not in that week (no picks, no Monkey, not in the pot)
+run(`GAMEWEEKS = {}; PLAYERS = { tom:{ name:'Tom', active:true }, ydc:{ name:'YDC', active:true, createdAt:{ seconds: Math.floor(Date.parse(gwFixtures(3)[0].kickoff) / 1000) + 3600 } } }`);
+assert.strictEqual(run(`isOut(3, 'ydc')`), true, 'joined an hour after GW3 kicked off: out of GW3');
+assert.strictEqual(run(`isOut(2, 'ydc')`), true, '...and earlier weeks');
+assert.deepStrictEqual(runJ('scoreWeek(3).map(r => r.pid)'), ['tom'], 'not in the table or the pot');
+run(`FEED.fixtures.push({ id:950, gw:9, kickoff:new Date(Date.now() + 9e9).toISOString(), h:1, a:2, hs:null, as:null, finished:false })`);
+assert.strictEqual(run(`isOut(9, 'ydc')`), false, 'in from the next week');
+run(`GAMEWEEKS.gw3 = { in:['ydc'] }`);
+assert.strictEqual(run(`isOut(3, 'ydc')`), false, 'admin can let them in anyway');
+run(`GAMEWEEKS = {}; FEED.fixtures = FEED.fixtures.filter(f => f.id !== 950)`);
 console.log('STICKY-OUT TESTS PASSED');
 
 // --- the Monkey: no pick by kick-off and it picks for you ---
