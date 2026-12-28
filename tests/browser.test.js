@@ -889,6 +889,11 @@ const FIREBASE_STUB = `
   await page.click('#kitty-card button:has-text("I\'ve paid")'); await page.waitForTimeout(150);
   assert((await page.textContent('#kitty-card')).includes('waiting for the admin'), "I've paid shows as waiting");
   assert(!!(await page.$('#kitty-card button:has-text("Waiting for the admin")')) && (await page.textContent('#toasts')).includes('Sent to the admin'), "the button and a toast confirm it's been sent");
+  // the player chooses: keep winnings in, or be paid back down to £25
+  await page.click('#kitty-card button:has-text("Pay me back")'); await page.waitForTimeout(150);
+  assert(await page.evaluate(() => wantsPayout(MYPID) && !!claimOf(MYPID)), 'player can ask for pay-outs (and their I\'ve paid is still waiting)');
+  await page.click('#kitty-card button:has-text("Keep it in the kitty")'); await page.waitForTimeout(150);
+  assert(await page.evaluate(() => !wantsPayout(MYPID)), '...or keep it in');
   await page.click('#kitty-card button:has-text("Close")');
   await page.evaluate(() => setTab('predict')); await page.waitForTimeout(150);
   assert((await page.textContent('#tab-predict .claimbar')).includes("says they've paid"), 'admin sees the claim at the top of the Gameweek tab');
@@ -901,7 +906,7 @@ const FIREBASE_STUB = `
   assert((await page.textContent('details[data-key=kitty] summary')).includes('held'), 'kitty summary shows money held');
   await page.screenshot({ path: OUT + '/shot-31-kitty-admin.png', fullPage: true });
   await page.click('details[data-key=kitty] .kclaim .btn-gold'); await page.waitForTimeout(150);
-  let ks = await page.evaluate(() => ({ n: window._kSaves.length, last: window._kSaves.at(-1)?.entries?.at(-1), claims: Object.keys(KITTY_CLAIMS).length }));
+  let ks = await page.evaluate(() => ({ n: window._kSaves.length, last: window._kSaves.at(-1)?.entries?.at(-1), claims: pendingClaims().length }));
   assert(ks.n === 1 && ks.last.amt === 20 && ks.last.kind === 'topup' && ks.claims === 0, 'confirming the claim books a £20 top-up (' + JSON.stringify(ks) + ')');
   await page.evaluate(() => { const d = document.querySelector('details[data-key=kitty]'); if (d) d.open = true; });
   await page.click('details[data-key=kitty] .kitty-tbl .btn-gold'); await page.waitForTimeout(150);
