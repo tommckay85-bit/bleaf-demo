@@ -888,6 +888,12 @@ const FIREBASE_STUB = `
   await page.screenshot({ path: OUT + '/shot-30-kitty-sheet.png' });
   await page.click('#kitty-card button:has-text("I\'ve paid")'); await page.waitForTimeout(150);
   assert((await page.textContent('#kitty-card')).includes('waiting for the admin'), "I've paid shows as waiting");
+  assert(!!(await page.$('#kitty-card button:has-text("Waiting for the admin")')) && (await page.textContent('#toasts')).includes('Sent to the admin'), "the button and a toast confirm it's been sent");
+  await page.click('#kitty-card button:has-text("Close")');
+  await page.evaluate(() => setTab('predict')); await page.waitForTimeout(150);
+  assert((await page.textContent('#tab-predict .claimbar')).includes("says they've paid"), 'admin sees the claim at the top of the Gameweek tab');
+  assert((await page.textContent('[data-tab=admin] .tabdot')).trim() === '1', 'and a red count on the Admin tab');
+  await page.evaluate(() => { setTab('board'); openKitty(); }); await page.waitForTimeout(100);
   await page.click('#kitty-card button:has-text("Close")');
   await page.evaluate(() => { setTab('admin'); const d = document.querySelector('details[data-key=kitty]'); if (d) d.open = true; });
   await page.waitForTimeout(150);
