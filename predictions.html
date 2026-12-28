@@ -1027,7 +1027,10 @@ let SETTLEMENTS = [];                         // past pay-outs (money resets)
 // winnings go on. Only top-ups, pay-outs and adjustments are stored — the rest
 // is worked out from the finalised weeks and Last Man rounds.
 let KITTY = { enabled: false, startGw: null, topup: 20, payLink: "", bank: {}, entries: [], lmsPaid: [] }; // lmsPaid: Last Man round numbers already paid in cash
-let KITTY_CLAIMS = {};   // pid -> { pid, amt, at } "I've paid" waiting for the admin
+let KITTY_CLAIMS = {};   // pid -> { pid, amt?, at?, payout? } — an "I've paid" waiting for the admin (amt) and/or their pay-out choice
+const claimOf = pid => { const c = KITTY_CLAIMS[pid]; return c && +c.amt > 0 ? c : null; };
+// over the cap: keep it in the kitty (default), or get paid back down to it
+const wantsPayout = pid => KITTY_CLAIMS[pid]?.payout === true;
 let KITTY_CLAIMS_ERR = false; // the kittyClaims rules block isn't in place
 let KITTY_BAL = null;    // pid -> balance, refreshed on every render
 let NICKS = {};          // gwN -> { gw, by, names: { pid: nickname } }
@@ -1184,7 +1187,7 @@ function startSubscriptions(){
     KITTY = { enabled: !!x.enabled, startGw: x.startGw ?? null, topup: +x.topup || 20, payLink: x.payLink || "",
               bank: x.bank || {}, entries: Array.isArray(x.entries) ? x.entries : [], lmsPaid: Array.isArray(x.lmsPaid) ? x.lmsPaid : [],
               cap: x.cap === undefined || x.cap === null || x.cap === "" ? 25 : +x.cap,
-              payoutPids: Array.isArray(x.payoutPids) ? x.payoutPids : [] };
+              };
     if (ME) renderAll();
   });
   DB.collection("nicknames").onSnapshot(snap => {
@@ -2309,7 +2312,7 @@ function renderKittyPill(){
   if (!kittyOn() || !ME){ el.classList.add("hidden"); return; }
   const bal = kittyBal(MYPID), st = kittyStatus(bal);
   el.className = "kpill " + st.cls;
-  el.textContent = bal < 0 ? `🧾 owe ${fmtMoney(-bal)}` : `💰 ${fmtMoney(bal)}${KITTY_CLAIMS[MYPID] ? " ⏳" : ""}`;
+  el.textContent = bal < 0 ? `🧾 owe ${fmtMoney(-bal)}` : `💰 ${fmtMoney(bal)}${claimOf(MYPID) ? " ⏳" : ""}`;
 }
 function payRef(pid){ return ("LEFUCK " + (PLAYERS[pid]?.name || pid).split(" ")[0]).toUpperCase().slice(0, 18); }
 function openKitty(){
@@ -2322,7 +2325,7 @@ function openKitty(){
 function renderKittyCard(){
   const card = $("kitty-card");
   if (!card) return;
-  const bal = kittyBal(MYPID), st = kittyStatus(bal), claim = KITTY_CLAIMS[MYPID];
+  const bal = kittyBal(MYPID), st = kittyStatus(bal), claim = claimOf(MYPID), cap = KITTY.cap ?? 25, po = wantsPayout(MYPID);
   const B = KITTY.bank || {}, hasBank = B.sort && B.acc;
   const ev = (kittyEvents()[MYPID] || []).slice().reverse().slice(0, 12);
   const copyBtn = v => `<button class="btn btn-sm" onclick="copyText('${esc(String(v))}').then(ok => this.textContent = ok ? '✓' : '✗')">Copy</button>`;
@@ -2340,6 +2343,9 @@ function renderKittyCard(){
     <div class="kbtns"><label class="faint" style="display:flex;align-items:center;gap:6px">£ <input type="number" id="kitty-amt" value="${KITTY.topup}" min="1" step="1" style="width:70px"></label>
       ${claim ? `<button class="btn" disabled>⏳ Waiting for the admin</button>` : `<button class="btn btn-gold" onclick="kittyClaim(this)">✅ I've paid</button>`}</div>
     <p id="kitty-msg" class="faint" style="text-align:center"></p>
+    <div class="kbank"><div class="faint" style="margin-bottom:6px">When you're over ${fmtMoney(cap)} (from winnings):</div>
+      <div class="kbtns" style="margin:0"><button class="btn btn-sm ${po ? "" : "btn-gold"}" onclick="setPayoutPref(MYPID, false)">🏦 Keep it in the kitty</button>
+        <button class="btn btn-sm ${po ? "btn-gold" : ""}" onclick="setPayoutPref(MYPID, true)">💸 Pay me back to ${fmtMoney(cap)}</button></div></div>
     ${ev.length ? `<div class="khist">${ev.map(e => `<div class="kh"><span>${esc(e.label)}</span><span class="${e.amt > 0 ? "kplus" : "kminus"}">${e.amt > 0 ? "+" : "−"}${fmtMoney(Math.abs(e.amt))}</span></div>`).join("")}</div>` : `<p class="faint" style="text-align:center">Nothing in or out yet.</p>`}
     <div class="kbtns" style="margin-top:14px"><button class="btn" onclick="$('kitty-overlay').classList.add('hidden')">Close</button></div>`;
 }
@@ -2349,8 +2355,8 @@ async function kittyClaim(btn){
   if (amt < 1) return msg("How much did you pay?");
   if (btn){ btn.disabled = true; btn.textContent = "Sending…"; }
   try {
-    await DB.collection("kittyClaims").doc(MYPID).set({ pid: MYPID, name: ME.name, amt, at: Date.now() });
-    KITTY_CLAIMS[MYPID] = { pid: MYPID, amt, at: Date.now() };
+    await DB.collection("kittyClaims").doc(MYPID).set({ pid: MYPID, name: ME.name, amt, at: Date.now() }, { merge: true });
+    KITTY_CLAIMS[MYPID] = { ...(KITTY_CLAIMS[MYPID] || {}), pid: MYPID, amt, at: Date.now() };
     renderKittyCard(); renderKittyPill();
     showToast({ fid: 0, good: true, title: "✅ Sent to the admin", lines: [`${fmtMoney(amt)} — your balance goes up once they confirm it's landed.`] });
   } catch(e){
@@ -2383,19 +2389,30 @@ function kittyPayout(pid){
   if (v === null || !(+v > 0)) return;
   return kittyAdd(pid, -(+v), "payout", "");
 }
-function pendingClaims(){ return Object.values(KITTY_CLAIMS).filter(c => PLAYERS[c.pid]); }
+function pendingClaims(){ return Object.keys(KITTY_CLAIMS).filter(pid => PLAYERS[pid]).map(claimOf).filter(Boolean); }
 function claimsBannerHtml(){
   if (!ME?.admin || !kittyOn()) return "";
   return pendingClaims().map(c => `<div class="banner info claimbar">💸 <span><b>${esc(PLAYERS[c.pid].realName || PLAYERS[c.pid].name)}</b> says they've paid <b>${fmtMoney(c.amt)}</b> into the kitty.</span>
     <span class="kcb"><button class="btn btn-sm btn-gold" onclick="kittyConfirm('${c.pid}', true)">✓ It's landed</button><button class="btn btn-sm" onclick="kittyConfirm('${c.pid}', false)" title="Not received">✗</button></span></div>`).join("");
 }
 async function kittyConfirm(pid, ok){
-  const c = KITTY_CLAIMS[pid];
+  const c = claimOf(pid);
   if (!c) return;
   if (ok) await kittyAdd(pid, c.amt, "topup", "");
-  try { await DB.collection("kittyClaims").doc(pid).delete(); } catch(e){}
-  delete KITTY_CLAIMS[pid];
+  // clear the claim but keep their pay-out choice
+  const del = firebase.firestore.FieldValue.delete();
+  try { await DB.collection("kittyClaims").doc(pid).set({ amt: del, at: del }, { merge: true }); } catch(e){}
+  const rest = { ...KITTY_CLAIMS[pid] }; delete rest.amt; delete rest.at; KITTY_CLAIMS[pid] = rest;
   renderAll();
+}
+// the player (or the admin for them) picks keep vs pay out
+async function setPayoutPref(pid, payout){
+  try {
+    await DB.collection("kittyClaims").doc(pid).set({ pid, payout }, { merge: true });
+    KITTY_CLAIMS[pid] = { ...(KITTY_CLAIMS[pid] || {}), pid, payout };
+    renderAll();
+    if (pid === MYPID) showToast({ fid: 0, good: true, title: payout ? "💸 Pay-outs on" : "🏦 Keeping it in", lines: [payout ? `The admin will pay you anything over ${fmtMoney(KITTY.cap ?? 25)}.` : "Anything you win stays in your kitty."] });
+  } catch(e){ showToast({ fid: 0, bad: true, title: "⚠️ Didn't save", lines: ["Tell the admin what you'd like."] }); }
 }
 function kittyUndo(id){
   const e = (KITTY.entries || []).find(x => x.id === id);
@@ -2403,16 +2420,13 @@ function kittyUndo(id){
   return saveKitty({ entries: (KITTY.entries || []).filter(x => x.id !== id) });
 }
 function payoutsDue(){
-  const cap = KITTY.cap ?? 25, want = KITTY.payoutPids || [];
-  return Object.entries(PLAYERS).filter(([pid, p]) => p.active !== false && want.includes(pid))
+  const cap = KITTY.cap ?? 25;
+  return Object.entries(PLAYERS).filter(([pid, p]) => p.active !== false && wantsPayout(pid))
     .map(([pid, p]) => ({ pid, name: p.realName || p.name, bal: kittyBal(pid) }))
     .filter(d => d.bal > cap).map(d => ({ ...d, pay: round2(d.bal - cap) }))
     .sort((a, b) => b.pay - a.pay || a.name.localeCompare(b.name));
 }
-function kittyTogglePayout(pid){
-  const cur = KITTY.payoutPids || [];
-  return saveKitty({ payoutPids: cur.includes(pid) ? cur.filter(x => x !== pid) : [...cur, pid] });
-}
+function kittyTogglePayout(pid){ return setPayoutPref(pid, !wantsPayout(pid)); }
 async function kittyPayDue(pid){
   const d = payoutsDue().find(x => x.pid === pid);
   if (!d || !confirm(`Record that you've sent ${d.name} ${fmtMoney(d.pay)}? Their balance goes down to ${fmtMoney(KITTY.cap ?? 25)}.`)) return;
@@ -2491,7 +2505,7 @@ function kittyAdminHtml(roster){
   }
   html += kittyQuickStartHtml(!(KITTY.entries || []).some(e => e.kind === "start"));
   if (KITTY_CLAIMS_ERR) html += `<div class="banner err">⚠️ The <b>I've paid</b> button can't work yet: paste the <code>kittyClaims</code> block from the README into your Firestore rules (Firebase console → Firestore → Rules → Publish).</div>`;
-  const claims = Object.values(KITTY_CLAIMS).filter(c => PLAYERS[c.pid]);
+  const claims = pendingClaims();
   if (claims.length) html += claims.map(c => `<div class="kclaim">⏳ <b>${esc(PLAYERS[c.pid].name)}</b> says they've paid <b>${fmtMoney(c.amt)}</b>
       <span class="kcb"><button class="btn btn-sm btn-gold" onclick="kittyConfirm('${c.pid}', true)">✓ It's landed</button><button class="btn btn-sm" onclick="kittyConfirm('${c.pid}', false)">✗</button></span></div>`).join("");
   // pay-outs due: anyone over the cap gets paid back down to it
@@ -2510,7 +2524,7 @@ function kittyAdminHtml(roster){
       ${LMS.enabled || h.lms ? `<div class="kr"><span>🪓 Last Man space<br><span class="faint" style="font-size:11.5px">${h.lms ? "the current round's pot" : "nothing — the last pot's been won"}</span></span><b style="color:var(--gold);font-size:16px">${fmtMoney(h.lms)}</b></div>` : ""}
       <p class="faint" style="font-size:11.5px;margin-top:4px">When a Last Man round starts, its buy-ins move from Main to Last Man; when someone wins it, the pot moves back to Main (it's in their balance).</p></div>`;
   html += `<div class="tbl-scroll"><table class="kitty-tbl"><tr><th>Player</th><th class="num">Balance</th><th title="Over ${fmtMoney(KITTY.cap ?? 25)}: keep it in the kitty, or you pay them back down to it">Extra</th><th></th></tr>
-    ${roster.map(([pid, p]) => { const b = kittyBal(pid), po = (KITTY.payoutPids || []).includes(pid); return `<tr><td>${avatarImg(pid, "ava-sm")}${esc(p.name)}</td>
+    ${roster.map(([pid, p]) => { const b = kittyBal(pid), po = wantsPayout(pid); return `<tr><td>${avatarImg(pid, "ava-sm")}${esc(p.name)}</td>
       <td class="num"><b class="${b < 0 ? "kminus" : b > 0 ? "kplus" : ""}">${fmtSigned(b)}</b></td>
       <td><button class="btn btn-sm ${po ? "btn-gold" : ""}" onclick="kittyTogglePayout('${pid}')" title="tap to switch">${po ? `💸 Pay back to ${fmtMoney(KITTY.cap ?? 25)}` : "🏦 Keep in kitty"}</button></td>
       <td style="white-space:nowrap"><button class="btn btn-gold" onclick="kittyTopup('${pid}')">+${fmtMoney(KITTY.topup)}</button>
@@ -5544,7 +5558,7 @@ function renderAdmin(){
   adminSections(el, {
     gameweek: `GW ${gw} · ${gwDoc?.finalized ? "finalised ✓" : !gwLocked(gw) ? "open for picks" : gwFixtures(gw).every(f => fixtureResult(gw, f)) ? "ready to finalise" : "in play"}`,
     players: `${roster.length} active`,
-    kitty: !kittyOn() ? "off" : (() => { const nc = Object.keys(KITTY_CLAIMS).filter(p => PLAYERS[p]).length, nr = roster.filter(([pid]) => kittyBal(pid) < 0).length;
+    kitty: !kittyOn() ? "off" : (() => { const nc = pendingClaims().length, nr = roster.filter(([pid]) => kittyBal(pid) < 0).length;
       const np = payoutsDue().length;
       return `${fmtSigned(kittyHeld().total)} held${nr ? ` · ${nr} in the red` : ""}${nc ? ` · ⏳ ${nc} to confirm` : ""}${np ? ` · 💸 ${np} to pay out` : ""}`; })(),
     lms: !LMS.enabled ? "off" : !LMS.round ? "on · no round" : lst?.wipeout ? "everyone out — roll it over" : lst?.winners?.length ? "won — start a new round" : `on · ${lst?.alive.length ?? 0} standing · ${fmtMoney(lst?.pot ?? 0)}`,
