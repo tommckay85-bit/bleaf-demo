@@ -809,6 +809,10 @@ tr.ghostrow td{opacity:.6;font-style:normal;border-top:1px dashed var(--line)}
 .claimbar .kcb{margin-left:auto;display:flex;gap:6px}
 .kbox{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:10px 0;background:rgba(255,255,255,.02)}
 .kboxh{font-weight:800;font-size:14px;margin-bottom:6px}
+.kfold summary{cursor:pointer;list-style:none}
+.kfold summary::-webkit-details-marker{display:none}
+.kfold summary::before{content:"▸ ";color:var(--ink-dim)}
+.kfold[open] summary::before{content:"▾ "}
 </style>
 </head>
 <body>
@@ -1188,7 +1192,7 @@ function startSubscriptions(){
     const x = d.exists ? d.data() : {};
     KITTY = { enabled: !!x.enabled, startGw: x.startGw ?? null, topup: +x.topup || 20, payLink: x.payLink || "",
               bank: x.bank || {}, entries: Array.isArray(x.entries) ? x.entries : [], lmsPaid: Array.isArray(x.lmsPaid) ? x.lmsPaid : [],
-              cap: x.cap === undefined || x.cap === null || x.cap === "" ? 25 : +x.cap,
+              cap: x.cap === undefined || x.cap === null || x.cap === "" ? 20 : +x.cap,
               };
     if (ME) renderAll();
   });
@@ -2328,7 +2332,7 @@ function openKitty(){
 function renderKittyCard(){
   const card = $("kitty-card");
   if (!card) return;
-  const bal = kittyBal(MYPID), st = kittyStatus(bal), claim = claimOf(MYPID), cap = KITTY.cap ?? 25, po = wantsPayout(MYPID);
+  const bal = kittyBal(MYPID), st = kittyStatus(bal), claim = claimOf(MYPID), cap = KITTY.cap ?? 20, po = wantsPayout(MYPID);
   const B = KITTY.bank || {}, hasBank = B.sort && B.acc;
   const ev = (kittyEvents()[MYPID] || []).slice().reverse().slice(0, 12);
   const copyBtn = v => `<button class="btn btn-sm" onclick="copyText('${esc(String(v))}').then(ok => this.textContent = ok ? '✓' : '✗')">Copy</button>`;
@@ -2336,7 +2340,7 @@ function renderKittyCard(){
     <div class="kbal ${bal < 0 ? "neg" : bal > 0 ? "pos" : ""}">${bal < 0 ? "−" + fmtMoney(-bal) : fmtMoney(bal)}</div>
     <div class="ksub">${st.sub}</div>
     ${claim ? `<div class="kclaim">⏳ You've said you paid <b>${fmtMoney(claim.amt)}</b> — waiting for the admin to confirm it landed.</div>` : ""}
-    <div class="kbox"><div class="kboxh">📥 Topping up <span class="faint">— money from you to the kitty</span></div>
+    ${bal > cap && !claim ? `<details class="kbox kfold"><summary class="kboxh">📥 Topping up <span class="faint">— not needed yet, you're ${fmtMoney(bal)} in credit</span></summary>` : `<div class="kbox"><div class="kboxh">📥 Topping up <span class="faint">— money from you to the kitty</span></div>`}
     <div class="kbtns">${KITTY.payLink ? `<a class="btn btn-gold" href="${esc(KITTY.payLink)}" target="_blank" rel="noopener">💸 Top up ${fmtMoney(KITTY.topup)}</a>` : ""}</div>
     ${hasBank ? `<div class="kbank"><div class="faint" style="margin-bottom:4px">${KITTY.payLink ? "…or pay by bank transfer" : "Pay by bank transfer"}</div>
       ${B.name ? `<div class="kr"><span>Name</span><b>${esc(B.name)}</b></div>` : ""}
@@ -2347,7 +2351,7 @@ function renderKittyCard(){
     <div class="faint" style="text-align:center;margin-top:8px">Sent the admin a top-up? Tell them how much:</div>
     <div class="kbtns"><label class="faint" style="display:flex;align-items:center;gap:6px">£ <input type="number" id="kitty-amt" value="${KITTY.topup}" min="1" step="1" style="width:70px"></label>
       ${claim ? `<button class="btn" disabled>⏳ Waiting for the admin</button>` : `<button class="btn" onclick="kittyClaim(this)">✅ I've sent a top-up</button>`}</div>
-    <p id="kitty-msg" class="faint" style="text-align:center"></p></div>
+    <p id="kitty-msg" class="faint" style="text-align:center"></p>${bal > cap && !claim ? `</details>` : `</div>`}
     <div class="kbox"><div class="kboxh">📤 Getting paid out <span class="faint">— money from the kitty to you</span></div>
       <div class="faint" style="margin-bottom:6px">If your balance goes over ${fmtMoney(cap)} (from winnings):</div>
       <div class="kbtns" style="margin:0"><button class="btn btn-sm ${po ? "" : "btn-gold"}" onclick="setPayoutPref(MYPID, false)">🏦 Keep it in the kitty</button>
@@ -2418,7 +2422,7 @@ async function setPayoutPref(pid, payout){
     await DB.collection("kittyClaims").doc(pid).set({ pid, payout }, { merge: true });
     KITTY_CLAIMS[pid] = { ...(KITTY_CLAIMS[pid] || {}), pid, payout };
     renderAll();
-    if (pid === MYPID) showToast({ fid: 0, good: true, title: payout ? "💸 Pay-outs on" : "🏦 Keeping it in", lines: [payout ? `The admin will pay you anything over ${fmtMoney(KITTY.cap ?? 25)}.` : "Anything you win stays in your kitty."] });
+    if (pid === MYPID) showToast({ fid: 0, good: true, title: payout ? "💸 Pay-outs on" : "🏦 Keeping it in", lines: [payout ? `The admin will pay you anything over ${fmtMoney(KITTY.cap ?? 20)}.` : "Anything you win stays in your kitty."] });
   } catch(e){ showToast({ fid: 0, bad: true, title: "⚠️ Didn't save", lines: ["Tell the admin what you'd like."] }); }
 }
 function kittyUndo(id){
@@ -2427,7 +2431,7 @@ function kittyUndo(id){
   return saveKitty({ entries: (KITTY.entries || []).filter(x => x.id !== id) });
 }
 function payoutsDue(){
-  const cap = KITTY.cap ?? 25;
+  const cap = KITTY.cap ?? 20;
   return Object.entries(PLAYERS).filter(([pid, p]) => p.active !== false && wantsPayout(pid))
     .map(([pid, p]) => ({ pid, name: p.realName || p.name, bal: kittyBal(pid) }))
     .filter(d => d.bal > cap).map(d => ({ ...d, pay: round2(d.bal - cap) }))
@@ -2436,12 +2440,12 @@ function payoutsDue(){
 function kittyTogglePayout(pid){ return setPayoutPref(pid, !wantsPayout(pid)); }
 async function kittyPayDue(pid){
   const d = payoutsDue().find(x => x.pid === pid);
-  if (!d || !confirm(`Record that you've sent ${d.name} ${fmtMoney(d.pay)}? Their balance goes down to ${fmtMoney(KITTY.cap ?? 25)}.`)) return;
+  if (!d || !confirm(`Record that you've sent ${d.name} ${fmtMoney(d.pay)}? Their balance goes down to ${fmtMoney(KITTY.cap ?? 20)}.`)) return;
   await kittyAdd(pid, -d.pay, "payout", "");
 }
 async function copyPayouts(btn){
   const due = payoutsDue();
-  const txt = `💸 LEFUCK kitty pay-outs (back down to ${fmtMoney(KITTY.cap ?? 25)}):\n` + due.map(d => `• ${d.name}: ${fmtMoney(d.pay)}`).join("\n") + `\nTotal: ${fmtMoney(due.reduce((a, d) => a + d.pay, 0))}`;
+  const txt = `💸 LEFUCK kitty pay-outs (back down to ${fmtMoney(KITTY.cap ?? 20)}):\n` + due.map(d => `• ${d.name}: ${fmtMoney(d.pay)}`).join("\n") + `\nTotal: ${fmtMoney(due.reduce((a, d) => a + d.pay, 0))}`;
   const ok = await copyText(txt);
   if (btn){ btn.textContent = ok ? "✓ Copied" : "Couldn't copy"; setTimeout(() => btn.textContent = "📋 Copy list", 2500); }
 }
@@ -2495,7 +2499,7 @@ function kittyAdminHtml(roster){
       <label class="lmstoggle"><input type="checkbox" id="k-on" ${KITTY.enabled ? "checked" : ""}> Kitty on</label>
       <div class="field"><label>Counts from GW</label><select id="k-start">${gws.map(g => `<option value="${g}" ${g === defStart ? "selected" : ""}>GW ${g}</option>`).join("")}</select></div>
       <div class="field"><label>Top-up (£)</label><input type="number" id="k-topup" value="${KITTY.topup}" min="1" step="1"></div>
-      <div class="field"><label>Pay back down to (£)</label><input type="number" id="k-cap" value="${KITTY.cap ?? 25}" min="0" step="1"></div>
+      <div class="field"><label>Pay back down to (£)</label><input type="number" id="k-cap" value="${KITTY.cap ?? 20}" min="0" step="1"></div>
     </div>
     <div class="cfgrow">
       <div class="field" style="flex:1 1 220px"><label>Starling Settle Up link</label><input type="url" id="k-link" placeholder="https://settleup.starlingbank.com/…" value="${esc(KITTY.payLink)}"></div>
@@ -2516,7 +2520,7 @@ function kittyAdminHtml(roster){
   if (claims.length) html += claims.map(c => `<div class="kclaim">📥 <b>${esc(PLAYERS[c.pid].name)}</b> says they've sent you a top-up of <b>${fmtMoney(c.amt)}</b>
       <span class="kcb"><button class="btn btn-sm btn-gold" onclick="kittyConfirm('${c.pid}', true)">✓ It's landed</button><button class="btn btn-sm" onclick="kittyConfirm('${c.pid}', false)">✗</button></span></div>`).join("");
   // pay-outs due: anyone over the cap gets paid back down to it
-  const cap = KITTY.cap ?? 25, due = payoutsDue();
+  const cap = KITTY.cap ?? 20, due = payoutsDue();
   if (due.length) html += `<div class="kbank" style="margin:10px 0"><b>💸 Pay-outs due</b> <span class="faint">— people who want paying back down to ${fmtMoney(cap)}</span>
       ${due.map(d => `<div class="kr"><span>${esc(d.name)} <span class="faint">(${fmtMoney(d.bal)})</span></span><b>send ${fmtMoney(d.pay)}</b>
         <button class="btn btn-sm btn-gold" onclick="kittyPayDue('${d.pid}')">✓ Paid</button></div>`).join("")}
@@ -2530,10 +2534,10 @@ function kittyAdminHtml(roster){
       <div class="kr"><span>⚽ Main game space<br><span class="faint" style="font-size:11.5px">everyone's balances ${fmtSigned(h.bal)}${h.week ? ` + this week's pot ${fmtMoney(h.week)}` : ""}</span></span><b style="color:var(--gold);font-size:16px">${fmtSigned(h.main)}</b></div>
       ${LMS.enabled || h.lms ? `<div class="kr"><span>🪓 Last Man space<br><span class="faint" style="font-size:11.5px">${h.lms ? "the current round's pot" : "nothing — the last pot's been won"}</span></span><b style="color:var(--gold);font-size:16px">${fmtMoney(h.lms)}</b></div>` : ""}
       <p class="faint" style="font-size:11.5px;margin-top:4px">When a Last Man round starts, its buy-ins move from Main to Last Man; when someone wins it, the pot moves back to Main (it's in their balance).</p></div>`;
-  html += `<div class="tbl-scroll"><table class="kitty-tbl"><tr><th>Player</th><th class="num">Balance</th><th title="Over ${fmtMoney(KITTY.cap ?? 25)}: keep it in the kitty, or you pay them back down to it">Extra</th><th></th></tr>
+  html += `<div class="tbl-scroll"><table class="kitty-tbl"><tr><th>Player</th><th class="num">Balance</th><th title="Over ${fmtMoney(KITTY.cap ?? 20)}: keep it in the kitty, or you pay them back down to it">Extra</th><th></th></tr>
     ${roster.map(([pid, p]) => { const b = kittyBal(pid), po = wantsPayout(pid); return `<tr><td>${avatarImg(pid, "ava-sm")}${esc(p.name)}</td>
       <td class="num"><b class="${b < 0 ? "kminus" : b > 0 ? "kplus" : ""}">${fmtSigned(b)}</b></td>
-      <td><button class="btn btn-sm ${po ? "btn-gold" : ""}" onclick="kittyTogglePayout('${pid}')" title="tap to switch">${po ? `💸 Pay back to ${fmtMoney(KITTY.cap ?? 25)}` : "🏦 Keep in kitty"}</button></td>
+      <td><button class="btn btn-sm ${po ? "btn-gold" : ""}" onclick="kittyTogglePayout('${pid}')" title="tap to switch">${po ? `💸 Pay back to ${fmtMoney(KITTY.cap ?? 20)}` : "🏦 Keep in kitty"}</button></td>
       <td style="white-space:nowrap"><button class="btn btn-gold" onclick="kittyTopup('${pid}')">+${fmtMoney(KITTY.topup)}</button>
         <button class="btn" onclick="kittySet('${pid}')" title="Set their balance (starting balance or a correction)">Set…</button>
         <button class="btn" onclick="kittyPayout('${pid}')" title="You sent them money out of the kitty">Paid out</button></td></tr>`; }).join("")}
