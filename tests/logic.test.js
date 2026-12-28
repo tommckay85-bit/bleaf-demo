@@ -608,6 +608,9 @@ run(`GAMEWEEKS.gw3 = { finalized:true, stakeUsed:5, pot:5, payouts:{ tom:5 }, ta
 assert.deepStrictEqual(runJ(`[kittyBal('tom'), kittyBal('sam')]`), [15, 15], 'finalised: stake taken once, winnings added');
 assert.strictEqual(runJ('kittyHeld()').week, 0);
 run(`FEED.fixtures.filter(f => f.gw === 3).forEach(f => { f.kickoff = f._koK; delete f._koK; }); GAMEWEEKS = {}; KITTY = { enabled:false, startGw:null, topup:20, payLink:'', bank:{}, entries:[], lmsPaid:[] }`);
+// a pot split three ways adds up to the penny
+const gm = runJ(`gwMoney(1, [{pid:'a',rank:1},{pid:'b',rank:1},{pid:'c',rank:1},{pid:'d',rank:2},{pid:'e',rank:3},{pid:'f',rank:4},{pid:'g',rank:5},{pid:'h',rank:6},{pid:'i',rank:7},{pid:'j',rank:8},{pid:'k',rank:9}])`);
+assert.strictEqual(Math.round(Object.values(gm.payouts).reduce((a, b) => a + b, 0) * 100), Math.round(gm.pot * 100), 'split pot shares add up exactly (' + JSON.stringify(gm.payouts) + ')');
 console.log('KITTY TESTS PASSED');
 
 // --- costumes, nicknames and the Monkey as a ghost player ---
