@@ -886,9 +886,9 @@ const FIREBASE_STUB = `
   const kTxt = await page.textContent('#kitty-card');
   assert(kTxt.includes('Top up £20') && kTxt.includes('60-83-71') && kTxt.includes('LEFUCK TOM'), 'top-up link, bank details and reference shown');
   await page.screenshot({ path: OUT + '/shot-30-kitty-sheet.png' });
-  await page.click('#kitty-card button:has-text("I\'ve paid")'); await page.waitForTimeout(150);
+  await page.click('#kitty-card button:has-text("I\'ve sent a top-up")'); await page.waitForTimeout(150);
   assert((await page.textContent('#kitty-card')).includes('waiting for the admin'), "I've paid shows as waiting");
-  assert(!!(await page.$('#kitty-card button:has-text("Waiting for the admin")')) && (await page.textContent('#toasts')).includes('Sent to the admin'), "the button and a toast confirm it's been sent");
+  assert(!!(await page.$('#kitty-card button:has-text("Waiting for the admin")')) && (await page.textContent('#toasts')).includes('Top-up sent to the admin'), "the button and a toast confirm it's been sent");
   // the player chooses: keep winnings in, or be paid back down to £25
   await page.click('#kitty-card button:has-text("Pay me back")'); await page.waitForTimeout(150);
   assert(await page.evaluate(() => wantsPayout(MYPID) && !!claimOf(MYPID)), 'player can ask for pay-outs (and their I\'ve paid is still waiting)');
@@ -896,7 +896,7 @@ const FIREBASE_STUB = `
   assert(await page.evaluate(() => !wantsPayout(MYPID)), '...or keep it in');
   await page.click('#kitty-card button:has-text("Close")');
   await page.evaluate(() => setTab('predict')); await page.waitForTimeout(150);
-  assert((await page.textContent('#tab-predict .claimbar')).includes("says they've paid"), 'admin sees the claim at the top of the Gameweek tab');
+  assert((await page.textContent('#tab-predict .claimbar')).includes("says they've sent you a"), 'admin sees the claim at the top of the Gameweek tab');
   assert((await page.textContent('[data-tab=admin] .tabdot')).trim() === '1', 'and a red count on the Admin tab');
   await page.evaluate(() => { setTab('board'); openKitty(); }); await page.waitForTimeout(100);
   await page.click('#kitty-card button:has-text("Close")');
