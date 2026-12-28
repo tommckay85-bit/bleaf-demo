@@ -886,10 +886,12 @@ const FIREBASE_STUB = `
   const kTxt = await page.textContent('#kitty-card');
   assert(kTxt.includes('Top up £20') && kTxt.includes('60-83-71') && kTxt.includes('LEFUCK TOM'), 'top-up link, bank details and reference shown');
   await page.screenshot({ path: OUT + '/shot-30-kitty-sheet.png' });
+  assert(await page.evaluate(() => !!document.querySelector('#kitty-card details.kfold') && !document.querySelector('#kitty-card details.kfold').open), 'well in credit: the top-up box is folded away');
+  await page.evaluate(() => { document.querySelector('#kitty-card details.kfold').open = true; });
   await page.click('#kitty-card button:has-text("I\'ve sent a top-up")'); await page.waitForTimeout(150);
   assert((await page.textContent('#kitty-card')).includes('waiting for the admin'), "I've paid shows as waiting");
   assert(!!(await page.$('#kitty-card button:has-text("Waiting for the admin")')) && (await page.textContent('#toasts')).includes('Top-up sent to the admin'), "the button and a toast confirm it's been sent");
-  // the player chooses: keep winnings in, or be paid back down to £25
+  // the player chooses: keep winnings in, or be paid back down to £20
   await page.click('#kitty-card button:has-text("Pay me back")'); await page.waitForTimeout(150);
   assert(await page.evaluate(() => wantsPayout(MYPID) && !!claimOf(MYPID)), 'player can ask for pay-outs (and their I\'ve paid is still waiting)');
   await page.click('#kitty-card button:has-text("Keep it in the kitty")'); await page.waitForTimeout(150);
@@ -912,17 +914,17 @@ const FIREBASE_STUB = `
   await page.click('details[data-key=kitty] .kitty-tbl .btn-gold'); await page.waitForTimeout(150);
   ks = await page.evaluate(() => window._kSaves.length);
   assert(ks === 2, 'the +£20 button books a top-up');
-  // pay-outs due: only people who've asked to be paid back down to £25 (tom has £120)
+  // pay-outs due: only people who've asked to be paid back down to £20 (tom has £120)
   await page.evaluate(() => { const d = document.querySelector('details[data-key=kitty]'); if (d) d.open = true; });
   assert(await page.evaluate(() => payoutsDue().length) === 0, 'nobody listed until they choose pay-outs (default: keep it in the kitty)');
   assert((await page.textContent('details[data-key=kitty]')).includes('What should be in the bank') && (await page.textContent('details[data-key=kitty]')).includes('Main game space'), 'bank tracker shows what should be in the main space');
   await page.evaluate(() => kittyTogglePayout('tom')); await page.waitForTimeout(150);
   await page.evaluate(() => { const d = document.querySelector('details[data-key=kitty]'); if (d) d.open = true; });
   const due = await page.evaluate(() => payoutsDue().map(d => [d.pid, d.pay, kittyBal(d.pid)]));
-  assert(due.length >= 1 && due.every(([pid, pay, bal]) => Math.abs(bal - pay - 25) < 0.01) && (await page.textContent('details[data-key=kitty]')).includes('Pay-outs due'), 'pay-outs due list: everyone over £25 and what to send (' + JSON.stringify(due) + ')');
+  assert(due.length >= 1 && due.every(([pid, pay, bal]) => Math.abs(bal - pay - 20) < 0.01) && (await page.textContent('details[data-key=kitty]')).includes('Pay-outs due'), 'pay-outs due list: everyone over £20 and what to send (' + JSON.stringify(due) + ')');
   page.once('dialog', d => d.accept());
   await page.click('details[data-key=kitty] .kbank button:has-text("Paid")'); await page.waitForTimeout(200);
-  assert(await page.evaluate(id => kittyBal(id), due[0][0]) === 25, 'Paid records the pay-out: back to £25');
+  assert(await page.evaluate(id => kittyBal(id), due[0][0]) === 20, 'Paid records the pay-out: back to £20');
   // quick start: everyone on £15 from a gameweek, current Last Man round already paid
   await page.evaluate(() => {
     KITTY = { enabled:false, startGw:null, topup:20, payLink:'', bank:{}, entries:[], lmsPaid:[] }; window._kSaves = [];
