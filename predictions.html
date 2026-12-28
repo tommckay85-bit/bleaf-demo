@@ -803,6 +803,10 @@ tr.ghostrow td{opacity:.6;font-style:normal;border-top:1px dashed var(--line)}
 .kset.kopen summary{color:var(--ink)}
 .predgrid th.colmk,.predgrid td.colmk{opacity:.75;border-left:1px dashed var(--line)}
 .predgrid th.colmk .mkhead{font-size:20px;line-height:28px}
+.kerr{color:#ff8a9c;text-align:center;font-weight:600;margin:4px 0}
+.tabdot{display:inline-block;min-width:16px;height:16px;line-height:16px;border-radius:8px;background:var(--red);color:#fff;font:800 10px "Inter",sans-serif;padding:0 4px;margin-left:5px;vertical-align:2px}
+.claimbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.claimbar .kcb{margin-left:auto;display:flex;gap:6px}
 </style>
 </head>
 <body>
@@ -1024,6 +1028,7 @@ let SETTLEMENTS = [];                         // past pay-outs (money resets)
 // is worked out from the finalised weeks and Last Man rounds.
 let KITTY = { enabled: false, startGw: null, topup: 20, payLink: "", bank: {}, entries: [], lmsPaid: [] }; // lmsPaid: Last Man round numbers already paid in cash
 let KITTY_CLAIMS = {};   // pid -> { pid, amt, at } "I've paid" waiting for the admin
+let KITTY_CLAIMS_ERR = false; // the kittyClaims rules block isn't in place
 let KITTY_BAL = null;    // pid -> balance, refreshed on every render
 let NICKS = {};          // gwN -> { gw, by, names: { pid: nickname } }
 let TOMS = {};           // gwN_thrower -> { gw, pid, hits: { "target_fixture": true } }
@@ -1191,8 +1196,9 @@ function startSubscriptions(){
   }, err => console.warn("tomatoes not readable (add the tomatoes rules block)", err));
   DB.collection("kittyClaims").onSnapshot(snap => {
     KITTY_CLAIMS = {}; snap.forEach(d => KITTY_CLAIMS[d.id] = d.data());
+    KITTY_CLAIMS_ERR = false;
     if (ME) renderAll();
-  }, err => console.warn("kittyClaims not readable (add the kittyClaims rules block)", err));
+  }, err => { console.warn("kittyClaims not readable (add the kittyClaims rules block)", err); KITTY_CLAIMS_ERR = true; if (ME) renderAll(); });
   DB.collection("settlements").onSnapshot(snap => {
     SETTLEMENTS = []; snap.forEach(d => SETTLEMENTS.push({ id: d.id, ...d.data() }));
     if (ME) renderAll();
@@ -2328,21 +2334,25 @@ function renderKittyCard(){
       <div class="kr"><span>Reference</span><b>${esc(payRef(MYPID))}</b>${copyBtn(payRef(MYPID))}</div></div>` : ""}
     ${!KITTY.payLink && !hasBank ? `<p class="faint" style="text-align:center">Ask the admin how to pay in.</p>` : ""}
     <div class="kbtns"><label class="faint" style="display:flex;align-items:center;gap:6px">£ <input type="number" id="kitty-amt" value="${KITTY.topup}" min="1" step="1" style="width:70px"></label>
-      <button class="btn" onclick="kittyClaim()">✅ I've paid</button></div>
+      ${claim ? `<button class="btn" disabled>⏳ Waiting for the admin</button>` : `<button class="btn btn-gold" onclick="kittyClaim(this)">✅ I've paid</button>`}</div>
     <p id="kitty-msg" class="faint" style="text-align:center"></p>
     ${ev.length ? `<div class="khist">${ev.map(e => `<div class="kh"><span>${esc(e.label)}</span><span class="${e.amt > 0 ? "kplus" : "kminus"}">${e.amt > 0 ? "+" : "−"}${fmtMoney(Math.abs(e.amt))}</span></div>`).join("")}</div>` : `<p class="faint" style="text-align:center">Nothing in or out yet.</p>`}
     <div class="kbtns" style="margin-top:14px"><button class="btn" onclick="$('kitty-overlay').classList.add('hidden')">Close</button></div>`;
 }
-async function kittyClaim(){
+async function kittyClaim(btn){
   const amt = round2(+$("kitty-amt").value || 0);
-  const msg = t => { const m = $("kitty-msg"); if (m) m.textContent = t; };
+  const msg = t => { const m = $("kitty-msg"); if (m){ m.textContent = t; m.className = "kerr"; } };
   if (amt < 1) return msg("How much did you pay?");
+  if (btn){ btn.disabled = true; btn.textContent = "Sending…"; }
   try {
     await DB.collection("kittyClaims").doc(MYPID).set({ pid: MYPID, name: ME.name, amt, at: Date.now() });
     KITTY_CLAIMS[MYPID] = { pid: MYPID, amt, at: Date.now() };
     renderKittyCard(); renderKittyPill();
+    showToast({ fid: 0, good: true, title: "✅ Sent to the admin", lines: [`${fmtMoney(amt)} — your balance goes up once they confirm it's landed.`] });
   } catch(e){
-    msg(e.code === "permission-denied" ? "Couldn't send it — the database isn't set up for this yet. Tell the admin you've paid." : "Couldn't send it: " + e.message);
+    if (btn){ btn.disabled = false; btn.textContent = "✅ I've paid"; }
+    msg(e.code === "permission-denied" ? "⚠️ Couldn't send it — the league database isn't set up for this yet. Message the admin to say you've paid." : "⚠️ Couldn't send it: " + e.message);
+    showToast({ fid: 0, bad: true, title: "⚠️ Didn't send", lines: ["Message the admin to say you've paid."] });
   }
 }
 // ---- admin side ----
@@ -2368,6 +2378,12 @@ function kittyPayout(pid){
   const v = prompt(`How much did you send ${PLAYERS[pid]?.name}?`, Math.max(0, cur));
   if (v === null || !(+v > 0)) return;
   return kittyAdd(pid, -(+v), "payout", "");
+}
+function pendingClaims(){ return Object.values(KITTY_CLAIMS).filter(c => PLAYERS[c.pid]); }
+function claimsBannerHtml(){
+  if (!ME?.admin || !kittyOn()) return "";
+  return pendingClaims().map(c => `<div class="banner info claimbar">💸 <span><b>${esc(PLAYERS[c.pid].realName || PLAYERS[c.pid].name)}</b> says they've paid <b>${fmtMoney(c.amt)}</b> into the kitty.</span>
+    <span class="kcb"><button class="btn btn-sm btn-gold" onclick="kittyConfirm('${c.pid}', true)">✓ It's landed</button><button class="btn btn-sm" onclick="kittyConfirm('${c.pid}', false)" title="Not received">✗</button></span></div>`).join("");
 }
 async function kittyConfirm(pid, ok){
   const c = KITTY_CLAIMS[pid];
@@ -2447,6 +2463,7 @@ function kittyAdminHtml(roster){
     return html;
   }
   html += kittyQuickStartHtml(!(KITTY.entries || []).some(e => e.kind === "start"));
+  if (KITTY_CLAIMS_ERR) html += `<div class="banner err">⚠️ The <b>I've paid</b> button can't work yet: paste the <code>kittyClaims</code> block from the README into your Firestore rules (Firebase console → Firestore → Rules → Publish).</div>`;
   const claims = Object.values(KITTY_CLAIMS).filter(c => PLAYERS[c.pid]);
   if (claims.length) html += claims.map(c => `<div class="kclaim">⏳ <b>${esc(PLAYERS[c.pid].name)}</b> says they've paid <b>${fmtMoney(c.amt)}</b>
       <span class="kcb"><button class="btn btn-sm btn-gold" onclick="kittyConfirm('${c.pid}', true)">✓ It's landed</button><button class="btn btn-sm" onclick="kittyConfirm('${c.pid}', false)">✗</button></span></div>`).join("");
@@ -4797,6 +4814,8 @@ function renderAll(){
   if (!ME) return;
   KITTY_BAL = kittyOn() ? kittyBalances() : null;
   renderKittyPill();
+  const at = document.querySelector('[data-tab=admin]');
+  if (at && ME.admin){ const n = pendingClaims().length; at.innerHTML = `Admin${n ? `<span class="tabdot">${n}</span>` : ""}`; }
   if ($("kitty-overlay") && !$("kitty-overlay").classList.contains("hidden")) renderKittyCard();
   maybeShowStillIn();
   if (curTab==="predict") renderPredict();
@@ -4832,6 +4851,7 @@ function renderPredict(){
   // the tab follows the week: before kickoff it's for entering picks (entry
   // strip, grid, save, who's in); once locked it's for following the action
   const phase = !started && !fin ? "pre" : (fin || fx.every(f => fixtureResult(gw, f))) ? "done" : "live";
+  html += claimsBannerHtml();
   const wk = phase === "pre" || !fx.length ? null : weekParts(gw);
   if (ME.admin && !fin && fx.length && fx.every(f => fixtureResult(gw, f)))
     html += `<div class="banner info finbanner">✅ <b>GW ${gw}'s results are all in.</b> <button class="btn btn-gold btn-sm" onclick="finalizeGw(${gw})">Finalise GW ${gw}</button> <span class="faint">— locks the table, pays the pot and kicks off the Monday Recap.</span></div>`;
