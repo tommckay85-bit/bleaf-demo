@@ -907,6 +907,17 @@ const FIREBASE_STUB = `
   await page.click('details[data-key=kitty] .kitty-tbl .btn-gold'); await page.waitForTimeout(150);
   ks = await page.evaluate(() => window._kSaves.length);
   assert(ks === 2, 'the +£20 button books a top-up');
+  // pay-outs due: only people who've asked to be paid back down to £25 (tom has £120)
+  await page.evaluate(() => { const d = document.querySelector('details[data-key=kitty]'); if (d) d.open = true; });
+  assert(await page.evaluate(() => payoutsDue().length) === 0, 'nobody listed until they choose pay-outs (default: keep it in the kitty)');
+  assert((await page.textContent('details[data-key=kitty]')).includes('What should be in the bank') && (await page.textContent('details[data-key=kitty]')).includes('Main game space'), 'bank tracker shows what should be in the main space');
+  await page.evaluate(() => kittyTogglePayout('tom')); await page.waitForTimeout(150);
+  await page.evaluate(() => { const d = document.querySelector('details[data-key=kitty]'); if (d) d.open = true; });
+  const due = await page.evaluate(() => payoutsDue().map(d => [d.pid, d.pay, kittyBal(d.pid)]));
+  assert(due.length >= 1 && due.every(([pid, pay, bal]) => Math.abs(bal - pay - 25) < 0.01) && (await page.textContent('details[data-key=kitty]')).includes('Pay-outs due'), 'pay-outs due list: everyone over £25 and what to send (' + JSON.stringify(due) + ')');
+  page.once('dialog', d => d.accept());
+  await page.click('details[data-key=kitty] .kbank button:has-text("Paid")'); await page.waitForTimeout(200);
+  assert(await page.evaluate(id => kittyBal(id), due[0][0]) === 25, 'Paid records the pay-out: back to £25');
   // quick start: everyone on £15 from a gameweek, current Last Man round already paid
   await page.evaluate(() => {
     KITTY = { enabled:false, startGw:null, topup:20, payLink:'', bank:{}, entries:[], lmsPaid:[] }; window._kSaves = [];
