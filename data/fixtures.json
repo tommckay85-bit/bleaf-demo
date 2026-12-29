@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-29T15:14:02Z",
+  "updated": "2026-12-29T22:39:30Z",
   "source": "fantasy.premierleague.com",
   "teams": {
     "1": {
@@ -251,6 +251,7 @@
     "343": "James",
     "344": "Gruev",
     "346": "Calvert-Lewin",
+    "598": "Elvedi",
     "357": "Frimpong",
     "366": "Wirtz",
     "367": "Gakpo",
@@ -5747,10 +5748,34 @@
       "kickoff": "2026-12-29T19:30:00Z",
       "h": 11,
       "a": 13,
-      "hs": null,
-      "as": null,
-      "min": 0,
-      "finished": false
+      "hs": 0,
+      "as": 5,
+      "min": 90,
+      "finished": true,
+      "stats": [
+        {
+          "k": "goals_scored",
+          "h": [],
+          "a": [
+            {
+              "value": 2,
+              "element": 335
+            },
+            {
+              "value": 1,
+              "element": 332
+            },
+            {
+              "value": 1,
+              "element": 346
+            },
+            {
+              "value": 1,
+              "element": 598
+            }
+          ]
+        }
+      ]
     },
     {
       "id": 180,
@@ -5758,10 +5783,27 @@
       "kickoff": "2026-12-29T19:30:00Z",
       "h": 19,
       "a": 5,
-      "hs": null,
-      "as": null,
-      "min": 0,
-      "finished": false
+      "hs": 1,
+      "as": 1,
+      "min": 90,
+      "finished": true,
+      "stats": [
+        {
+          "k": "goals_scored",
+          "h": [
+            {
+              "value": 1,
+              "element": 401
+            }
+          ],
+          "a": [
+            {
+              "value": 1,
+              "element": 138
+            }
+          ]
+        }
+      ]
     },
     {
       "id": 174,
@@ -5769,10 +5811,10 @@
       "kickoff": "2026-12-29T20:15:00Z",
       "h": 9,
       "a": 15,
-      "hs": null,
-      "as": null,
-      "min": 0,
-      "finished": false
+      "hs": 0,
+      "as": 0,
+      "min": 90,
+      "finished": true
     },
     {
       "id": 172,
