@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-30T14:32:36Z",
+  "updated": "2026-12-30T22:43:59Z",
   "source": "fantasy.premierleague.com",
   "teams": {
     "1": {
@@ -117,6 +117,8 @@
     "31": "Konsa",
     "452": "Bruno G.",
     "557": "Tzolis",
+    "33": "Mings",
+    "34": "Pau",
     "37": "Lindelöf",
     "41": "Buendía",
     "45": "McGinn",
@@ -133,6 +135,7 @@
     "68": "Tavernier",
     "69": "Scott",
     "70": "Kluivert",
+    "74": "Brooks",
     "77": "Adli",
     "79": "Evanilson",
     "566": "Silva",
@@ -173,6 +176,7 @@
     "165": "João Pedro",
     "170": "Emegha",
     "560": "Penders",
+    "104": "Onyeka",
     "176": "Dasilva",
     "183": "Rudoni",
     "185": "Sakamoto",
@@ -208,6 +212,7 @@
     "250": "Leno",
     "254": "Robinson",
     "256": "Tete",
+    "257": "Bassey",
     "261": "Iwobi",
     "264": "Bobb",
     "268": "King",
@@ -257,10 +262,13 @@
     "367": "Gakpo",
     "368": "Szoboszlai",
     "369": "Ngumoha",
+    "370": "Chiesa",
     "371": "Gravenberch",
     "372": "Mac Allister",
+    "375": "Nyoni",
     "377": "Munoz",
     "379": "Isak",
+    "381": "Koumas",
     "627": "Barcola",
     "155": "Enzo",
     "237": "Ndiaye",
@@ -286,6 +294,7 @@
     "440": "Zirkzee",
     "445": "Thiaw",
     "447": "Botman",
+    "448": "Burn",
     "449": "Hall",
     "453": "Barnes",
     "454": "Elanga",
@@ -321,6 +330,7 @@
     "526": "Solanke",
     "601": "Williams-Barnett",
     "501": "Danso",
+    "529": "Roefs",
     "533": "Mukiele",
     "534": "Hume",
     "535": "Alderete",
@@ -5822,10 +5832,45 @@
       "kickoff": "2026-12-30T19:30:00Z",
       "h": 7,
       "a": 4,
-      "hs": null,
-      "as": null,
-      "min": 0,
-      "finished": false
+      "hs": 1,
+      "as": 3,
+      "min": 90,
+      "finished": true,
+      "stats": [
+        {
+          "k": "goals_scored",
+          "h": [
+            {
+              "value": 1,
+              "element": 183
+            }
+          ],
+          "a": [
+            {
+              "value": 1,
+              "element": 100
+            },
+            {
+              "value": 1,
+              "element": 105
+            },
+            {
+              "value": 1,
+              "element": 106
+            }
+          ]
+        },
+        {
+          "k": "red_cards",
+          "h": [
+            {
+              "value": 1,
+              "element": 104
+            }
+          ],
+          "a": []
+        }
+      ]
     },
     {
       "id": 173,
@@ -5833,10 +5878,26 @@
       "kickoff": "2026-12-30T19:30:00Z",
       "h": 8,
       "a": 3,
-      "hs": null,
-      "as": null,
-      "min": 0,
-      "finished": false
+      "hs": 0,
+      "as": 2,
+      "min": 90,
+      "finished": true,
+      "stats": [
+        {
+          "k": "goals_scored",
+          "h": [],
+          "a": [
+            {
+              "value": 1,
+              "element": 70
+            },
+            {
+              "value": 1,
+              "element": 74
+            }
+          ]
+        }
+      ]
     },
     {
       "id": 175,
@@ -5844,10 +5905,31 @@
       "kickoff": "2026-12-30T19:30:00Z",
       "h": 10,
       "a": 1,
-      "hs": null,
-      "as": null,
-      "min": 0,
-      "finished": false
+      "hs": 1,
+      "as": 2,
+      "min": 90,
+      "finished": true,
+      "stats": [
+        {
+          "k": "goals_scored",
+          "h": [
+            {
+              "value": 1,
+              "element": 257
+            }
+          ],
+          "a": [
+            {
+              "value": 1,
+              "element": 9
+            },
+            {
+              "value": 1,
+              "element": 557
+            }
+          ]
+        }
+      ]
     },
     {
       "id": 178,
@@ -5855,10 +5937,46 @@
       "kickoff": "2026-12-30T19:30:00Z",
       "h": 16,
       "a": 20,
-      "hs": null,
-      "as": null,
-      "min": 0,
-      "finished": false
+      "hs": 2,
+      "as": 0,
+      "min": 90,
+      "finished": true,
+      "stats": [
+        {
+          "k": "goals_scored",
+          "h": [
+            {
+              "value": 1,
+              "element": 426
+            },
+            {
+              "value": 1,
+              "element": 429
+            }
+          ],
+          "a": []
+        },
+        {
+          "k": "penalties_saved",
+          "h": [],
+          "a": [
+            {
+              "value": 1,
+              "element": 529
+            }
+          ]
+        },
+        {
+          "k": "penalties_missed",
+          "h": [
+            {
+              "value": 1,
+              "element": 426
+            }
+          ],
+          "a": []
+        }
+      ]
     },
     {
       "id": 179,
@@ -5866,10 +5984,41 @@
       "kickoff": "2026-12-30T19:30:00Z",
       "h": 17,
       "a": 18,
-      "hs": null,
-      "as": null,
-      "min": 0,
-      "finished": false
+      "hs": 2,
+      "as": 2,
+      "min": 90,
+      "finished": true,
+      "stats": [
+        {
+          "k": "goals_scored",
+          "h": [
+            {
+              "value": 2,
+              "element": 453
+            }
+          ],
+          "a": [
+            {
+              "value": 1,
+              "element": 167
+            },
+            {
+              "value": 1,
+              "element": 480
+            }
+          ]
+        },
+        {
+          "k": "red_cards",
+          "h": [
+            {
+              "value": 1,
+              "element": 448
+            }
+          ],
+          "a": []
+        }
+      ]
     },
     {
       "id": 171,
@@ -5877,10 +6026,57 @@
       "kickoff": "2026-12-30T20:15:00Z",
       "h": 2,
       "a": 14,
-      "hs": null,
-      "as": null,
-      "min": 0,
-      "finished": false
+      "hs": 2,
+      "as": 5,
+      "min": 90,
+      "finished": true,
+      "stats": [
+        {
+          "k": "goals_scored",
+          "h": [
+            {
+              "value": 1,
+              "element": 34
+            },
+            {
+              "value": 1,
+              "element": 45
+            }
+          ],
+          "a": [
+            {
+              "value": 1,
+              "element": 366
+            },
+            {
+              "value": 1,
+              "element": 370
+            },
+            {
+              "value": 1,
+              "element": 372
+            },
+            {
+              "value": 1,
+              "element": 375
+            },
+            {
+              "value": 1,
+              "element": 381
+            }
+          ]
+        },
+        {
+          "k": "red_cards",
+          "h": [
+            {
+              "value": 1,
+              "element": 33
+            }
+          ],
+          "a": []
+        }
+      ]
     },
     {
       "id": 177,
@@ -5888,10 +6084,30 @@
       "kickoff": "2026-12-30T20:15:00Z",
       "h": 12,
       "a": 6,
-      "hs": null,
-      "as": null,
-      "min": 0,
-      "finished": false
+      "hs": 0,
+      "as": 4,
+      "min": 90,
+      "finished": true,
+      "stats": [
+        {
+          "k": "goals_scored",
+          "h": [],
+          "a": [
+            {
+              "value": 2,
+              "element": 159
+            },
+            {
+              "value": 1,
+              "element": 40
+            },
+            {
+              "value": 1,
+              "element": 165
+            }
+          ]
+        }
+      ]
     },
     {
       "id": 186,
