@@ -1,5 +1,5 @@
 {
-  "updated": "2027-01-01T15:10:08Z",
+  "updated": "2027-01-01T22:00:10Z",
   "source": "fantasy.premierleague.com",
   "teams": {
     "1": {
@@ -205,6 +205,7 @@
     "232": "O'Brien",
     "236": "Dewsbury-Hall",
     "242": "George",
+    "243": "Alcaraz",
     "244": "Armstrong",
     "245": "Dibling",
     "249": "Barry",
@@ -6115,10 +6116,35 @@
       "kickoff": "2027-01-01T20:00:00Z",
       "h": 13,
       "a": 9,
-      "hs": null,
-      "as": null,
-      "min": 0,
-      "finished": false
+      "hs": 3,
+      "as": 1,
+      "min": 90,
+      "finished": false,
+      "stats": [
+        {
+          "k": "goals_scored",
+          "h": [
+            {
+              "value": 1,
+              "element": 336
+            },
+            {
+              "value": 1,
+              "element": 339
+            },
+            {
+              "value": 1,
+              "element": 346
+            }
+          ],
+          "a": [
+            {
+              "value": 1,
+              "element": 243
+            }
+          ]
+        }
+      ]
     },
     {
       "id": 184,
